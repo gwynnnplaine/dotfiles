@@ -169,6 +169,14 @@ function extractCostTotal(usage: any): number {
   return 0;
 }
 
+// Once a reply exists, getContextUsage() starts from the provider's measured usage,
+// which already counts the system prompt and every tool schema.
+function hasMeasuredUsage(ctx: ExtensionCommandContext): boolean {
+  return ctx.sessionManager
+    .getBranch()
+    .some((entry: any) => entry?.type === "message" && entry.message?.role === "assistant" && entry.message.usage);
+}
+
 function sumSessionUsage(ctx: ExtensionCommandContext): {
   input: number;
   output: number;
@@ -255,7 +263,8 @@ type ContextViewData = {
     // message-based context usage estimate from ctx.getContextUsage()
     messageTokens: number;
     contextWindow: number;
-    // effective usage incl. a rough tool-definition estimate
+    // conversation tokens, excluding system prompt and tool schemas
+    convoTokens: number;
     effectiveTokens: number;
     percent: number;
     remainingTokens: number;
@@ -326,16 +335,13 @@ class ContextView implements Component {
       // bar width tries to fit within the viewport
       const barWidth = Math.max(10, Math.min(36, width - 10));
 
-      // Prorate system prompt into current message context estimate, then add tools estimate.
-      const sysInMessages = Math.min(u.systemPromptTokens, u.messageTokens);
-      const convoInMessages = Math.max(0, u.messageTokens - sysInMessages);
       const bar =
         renderUsageBar(
           this.theme,
           {
-            system: sysInMessages,
+            system: u.systemPromptTokens,
             tools: u.toolsTokens,
-            convo: convoInMessages,
+            convo: u.convoTokens,
             remaining: u.remainingTokens,
           },
           u.contextWindow,
@@ -503,21 +509,21 @@ export default function contextExtension(pi: ExtensionAPI) {
       const messageTokens = usage?.tokens ?? 0;
       const ctxWindow = usage?.contextWindow ?? 0;
 
-      // Tool definitions are not part of ctx.getContextUsage() (it estimates message tokens).
-      // We approximate their token impact from tool name + description, and apply a fudge
-      // factor to account for parameters/schema/formatting.
-      const TOOL_FUDGE = 1.5;
+      // Each declared tool sends its name, description and JSON parameter schema;
+      // the schema is most of the cost.
       const activeToolNames = pi.getActiveTools();
       const toolInfoByName = new Map(pi.getAllTools().map((t) => [t.name, t] as const));
       let toolsTokens = 0;
       for (const name of activeToolNames) {
         const info = toolInfoByName.get(name);
-        const blob = `${name}\n${info?.description ?? ""}`;
-        toolsTokens += estimateTokens(blob);
+        toolsTokens += estimateTokens(`${name}\n${info?.description ?? ""}\n${JSON.stringify(info?.parameters ?? {})}`);
       }
-      toolsTokens = Math.round(toolsTokens * TOOL_FUDGE);
 
-      const effectiveTokens = messageTokens + toolsTokens;
+      // Measured usage already holds the prefix; before the first reply, add it.
+      const prefixTokens = systemPromptTokens + toolsTokens;
+      const measured = hasMeasuredUsage(ctx);
+      const effectiveTokens = measured ? messageTokens : prefixTokens + messageTokens;
+      const convoTokens = Math.max(0, effectiveTokens - prefixTokens);
       const percent = ctxWindow > 0 ? (effectiveTokens / ctxWindow) * 100 : 0;
       const remainingTokens = ctxWindow > 0 ? Math.max(0, ctxWindow - effectiveTokens) : 0;
 
@@ -553,6 +559,7 @@ export default function contextExtension(pi: ExtensionAPI) {
         usage: usage
           ? {
             messageTokens,
+            convoTokens,
             contextWindow: ctxWindow,
             effectiveTokens,
             percent,

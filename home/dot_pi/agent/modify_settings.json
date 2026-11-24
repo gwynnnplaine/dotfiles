@@ -20,8 +20,11 @@
       "npm:@ogulcancelik/pi-codex-subagents"
       "npm:@ogulcancelik/pi-anthropic-image-cap"
       "npm:@ogulcancelik/pi-session-recall"
-      "npm:@amaster.ai/pi-memory"
-      "npm:pi-codex-goal") $s -}}
+      "npm:@amaster.ai/pi-memory") $s -}}
+{{- /* Skills synced from claude.ai (docs, docx, pptx, xlsx, pdf, morning, …)
+  are for the chat app; in Pi their descriptions cost ~2k tokens per session
+  and were never read. The path is relative to ~/.agents. */ -}}
+{{- $s = setValueAtPath "skills" (list "!skills/synced/**") $s -}}
 {{- $s = setValueAtPath "theme" "calm-latte/calm-mocha" $s -}}
 {{- $s = setValueAtPath "quietStartup" true $s -}}
 {{- $s = setValueAtPath "hideThinkingBlock" true $s -}}
@@ -37,4 +40,19 @@
   also drives the Herdr app); the filter loads only that package of the 22. */ -}}
 {{- /* Dreaming defaults to openai/gpt-4.1-mini (not configured); direct anthropic bills as extra usage. */ -}}
 {{- $s = setValueAtPath "pi-memory.dreaming.model" (dict "provider" "pi-claude-cli" "model" "claude-haiku-5-5") $s -}}
+{{- /* The 1M-window Claude models compact at 200k (window minus reserve), not
+  at Pi's default of about 984k: every call re-reads the whole context, so a
+  long session spends the subscription limit several times faster; a week of
+  sessions spent 41% of its cost on calls above 200k, and a cache miss
+  rewrites the whole context. `enabled` is pinned because toggling it in
+  /settings writes false into settings.json. Keys are
+  exact provider/model ids; other models keep Pi's default reserve.
+  anthropic/claude-fable-5-2 would be listed with a 200k window, where this
+  reserve would put the threshold below zero and compact after every turn. */ -}}
+{{- $s = setValueAtPath "compaction.enabled" true $s -}}
+{{- $reserve := dict "reserveTokens" 800000 -}}
+{{- $s = setValueAtPath "compaction.modelOverrides" (dict
+      "anthropic/claude-opus-5-5" $reserve
+      "anthropic/claude-sonnet-5-5" $reserve
+      "anthropic/claude-haiku-5-5" $reserve) $s -}}
 {{- toPrettyJson "  " $s | trimSuffix "\n" -}}
