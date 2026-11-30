@@ -1,0 +1,14 @@
+{
+  "name": "@vh/standards-guard",
+  "private": true,
+  "type": "module",
+  "description": "After an edit or write to a .ts file, appends the AGENTS.md violations in the written text.",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@vh/pi-effect": "workspace:*",
+    "effect": "catalog:"
+  }
+}

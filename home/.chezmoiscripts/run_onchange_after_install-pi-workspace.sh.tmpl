@@ -1,0 +1,18 @@
+{{ if lookPath "pnpm" -}}
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ~/.pi is a pnpm workspace; Pi loads its extensions from there, so their
+# runtime dependencies (effect, pi-schema) must be installed in place. Host
+# packages (pi-coding-agent, pi-ai, pi-tui) are dev-only: Pi supplies them.
+# Re-runs when the lockfile or workspace config changes. Every package.json's
+# dependencies are recorded in the lockfile, which --frozen-lockfile enforces.
+# pnpm-lock.yaml: {{ include "dot_pi/pnpm-lock.yaml" | sha256sum }}
+# pnpm-workspace.yaml: {{ include "dot_pi/pnpm-workspace.yaml" | sha256sum }}
+echo "🧩 Installing Pi workspace dependencies..."
+cd "$HOME/.pi"
+pnpm install --frozen-lockfile --prod
+{{ else -}}
+#!/usr/bin/env bash
+echo "⚠️  pnpm not found; skipping the Pi workspace install (re-run chezmoi apply once pnpm is installed)."
+{{ end -}}

@@ -1,0 +1,25 @@
+# ~/.pi is one pnpm workspace: every Pi extension in agent/extensions/* and the
+# shared Effect bridge in packages/*. Versions live in the catalog below, once.
+packages:
+  - agent/extensions/*
+  - packages/*
+
+# protobufjs (via Pi's dev-only packages) has a postinstall nothing here needs.
+allowBuilds:
+  protobufjs: false
+
+catalog:
+  effect: 4.1.7
+  "@effect/platform-node": 4.1.7
+  "@effect/vitest": 4.1.7
+  vitest: 5.1.2
+  typescript: 7.0.2
+  "@types/node": 26.6.11
+  # Host packages: Pi maps these imports to its own copies at runtime, so they
+  # are dev-only (types and tests). Keep them on the installed Pi version.
+  "@earendil-works/pi-coding-agent": 1.7.0
+  "@earendil-works/pi-ai": 1.7.0
+  "@earendil-works/pi-tui": 1.7.0
+  # Tool parameter schemas. Pi validates tool arguments with pi-schema but does
+  # not alias it for extensions, so it is a runtime dependency (no deps of its own).
+  "@earendil-works/pi-schema": 1.7.0

@@ -1,0 +1,14 @@
+{
+  "name": "@vh/lazy-tools",
+  "private": true,
+  "type": "module",
+  "description": "Keeps rarely used tool groups undeclared behind a small <group>_enable loader.",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "dependencies": {
+    "@earendil-works/pi-schema": "catalog:",
+    "@vh/pi-effect": "workspace:*",
+    "effect": "catalog:"
+  }
+}

@@ -1,5 +1,5 @@
 /**
- * Step 3 of the curriculum build. Writes ../words.ts: starter phrases first,
+ * Step 3 of the curriculum build. Writes ../src/words.ts: starter phrases first,
  * then translated frequency candidates, until `total` words. Pronunciation
  * comes from Portugal IPA; a candidate without usable IPA or with a `-`
  * translation is dropped rather than guessed.
@@ -108,7 +108,7 @@ export const WORDS: readonly Word[] = [
 ${body}
 ];
 `;
-	writeFileSync(path.join(import.meta.dirname, "..", "words.ts"), source);
+	writeFileSync(path.join(import.meta.dirname, "..", "src", "words.ts"), source);
 	console.log(`${rows.length} words written; rejected: ${JSON.stringify(Object.fromEntries(rejected))}`);
 }
 

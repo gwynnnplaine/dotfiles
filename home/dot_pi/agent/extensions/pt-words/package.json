@@ -1,0 +1,14 @@
+{
+  "name": "@vh/pt-words",
+  "private": true,
+  "type": "module",
+  "description": "Passive European Portuguese vocabulary in a widget above the editor.",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@vh/pi-effect": "workspace:*",
+    "effect": "catalog:"
+  }
+}

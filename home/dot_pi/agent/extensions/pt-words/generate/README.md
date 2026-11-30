@@ -1,6 +1,6 @@
 # pt-words curriculum build
 
-Rebuilds `../words.ts`. Not deployed by chezmoi.
+Rebuilds `../src/words.ts`. Not deployed by chezmoi.
 
 ```nu
 mkdir /tmp/ptgen
@@ -9,7 +9,7 @@ http get https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/cont
 node extract.ts /tmp/ptgen/pt_50k.txt /tmp/ptgen/pt.jsonl /tmp/ptgen/candidates.json 2300
 # translate: candidates → /tmp/ptgen/uk.tsv (`pt<TAB>uk`, `-` = drop), done by an LLM agent
 node emit.ts /tmp/ptgen/candidates.json /tmp/ptgen/uk.tsv /tmp/ptgen/pt.jsonl 2000
-node --test ipa.test.ts ../core.test.ts
+cd ~/.pi; pnpm vitest run agent/extensions/pt-words
 ```
 
 Progress in `~/.pi/agent/pt-words.json` is keyed by the Portuguese word, so a rebuild keeps it.

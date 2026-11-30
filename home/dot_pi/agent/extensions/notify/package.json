@@ -1,0 +1,13 @@
+{
+  "name": "@vh/notify",
+  "private": true,
+  "type": "module",
+  "description": "Desktop notification (OSC 777) with the last reply when the agent finishes.",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "dependencies": {
+    "@vh/pi-effect": "workspace:*",
+    "effect": "catalog:"
+  }
+}

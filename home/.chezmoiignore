@@ -1,14 +1,11 @@
 # ~/.pi/agent: dotfiles manages only Pi *source* resources —
 # settings.json, instruction files, skills, extensions, prompts.
-# herdr writes and overwrites this integration extension on every
-# `herdr integration install pi` / herdr upgrade (see the header it stamps in
-# the file). Tracking it here caused perpetual `chezmoi status` drift and a
-# version skew (source v3 / deployed v4 / herdr wants v5) that left panes stuck
-# "idle" while Pi was working. herdr owns it; run_onchange_after_install-herdr-
-# integration.sh reinstalls it after herdr upgrades.
-.pi/agent/extensions/herdr-agent-state.ts
 # Everything below is machine-local state or secrets: never manage it.
 .pi/cache
+# The workspace installs in place: `pnpm install` in ~/.pi (run_onchange script),
+# and in the source dir while developing.
+.pi/node_modules
+.pi/**/node_modules
 .pi/agent/.pi
 .pi/agent/auth.json
 .pi/agent/trust.json

@@ -1,3 +1,6 @@
 # Local runtime dirs (outside managed dotfiles tree)
 .pi/
 .claude/
+
+# pnpm workspace installs (home/dot_pi)
+node_modules/

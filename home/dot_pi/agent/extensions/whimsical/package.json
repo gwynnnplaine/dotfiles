@@ -1,0 +1,13 @@
+{
+  "name": "@vh/whimsical",
+  "private": true,
+  "type": "module",
+  "description": "Shows a random whimsical working message while a turn runs.",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "dependencies": {
+    "@vh/pi-effect": "workspace:*",
+    "effect": "catalog:"
+  }
+}

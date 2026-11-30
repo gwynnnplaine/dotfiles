@@ -1,0 +1,13 @@
+{
+  "name": "@vh/product-casing",
+  "private": true,
+  "type": "module",
+  "description": "Rewrites the product name's casing in the system prompt's prose, never in identifiers or code.",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "dependencies": {
+    "@vh/pi-effect": "workspace:*",
+    "effect": "catalog:"
+  }
+}

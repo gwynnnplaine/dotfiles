@@ -1,0 +1,13 @@
+{
+  "name": "@vh/context",
+  "private": true,
+  "type": "module",
+  "description": "/context: what fills the context window, and which skills the session has read.",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "dependencies": {
+    "@vh/pi-effect": "workspace:*",
+    "effect": "catalog:"
+  }
+}

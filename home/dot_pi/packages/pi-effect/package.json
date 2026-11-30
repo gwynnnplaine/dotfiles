@@ -1,0 +1,14 @@
+{
+  "name": "@vh/pi-effect",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./manifest": "./src/manifest.ts",
+    "./program": "./src/program.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-schema": "catalog:",
+    "effect": "catalog:"
+  }
+}

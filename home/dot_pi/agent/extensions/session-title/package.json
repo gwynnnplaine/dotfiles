@@ -1,0 +1,13 @@
+{
+  "name": "@vh/session-title",
+  "private": true,
+  "type": "module",
+  "description": "Titles an unnamed session from its first exchange with a small model.",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "dependencies": {
+    "@vh/pi-effect": "workspace:*",
+    "effect": "catalog:"
+  }
+}

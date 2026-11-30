@@ -1,3 +1,22 @@
-.pi/agent/AGENTS.md
 .pi/agent/CLAUDE.md
 .pi/agent/CODING_STANDARDS.md
+.pi/agent/extensions/hide-memory-status.ts
+# Single-file extensions, replaced by workspace packages (agent/extensions/<name>/).
+.pi/agent/extensions/context.ts
+.pi/agent/extensions/lazy-tools.ts
+.pi/agent/extensions/notify.ts
+.pi/agent/extensions/product-casing.ts
+.pi/agent/extensions/session-title.ts
+.pi/agent/extensions/standards-guard.ts
+.pi/agent/extensions/whimsical.ts
+.pi/agent/extensions/pt-words/index.ts
+.pi/agent/extensions/pt-words/core.ts
+.pi/agent/extensions/pt-words/core.test.ts
+.pi/agent/extensions/pt-words/hints.ts
+.pi/agent/extensions/pt-words/hints.test.ts
+.pi/agent/extensions/pt-words/words.ts
+.pi/agent/extensions/read-guard/index.ts
+.pi/agent/extensions/read-guard/core.ts
+.pi/agent/extensions/read-guard/core.test.ts
+.agents/skills/commit
+.agents/skills/writing-for-agents

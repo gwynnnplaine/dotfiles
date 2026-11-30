@@ -1,0 +1,10 @@
+{{- /* Pi reads ~/.pi/agent/AGENTS.md, never ~/.agents/AGENTS.md, and has no
+  import syntax: this file is the shared rules plus Pi's own section. Edit the
+  shared rules in dot_agents/AGENTS.md. */ -}}
+{{ include "dot_agents/AGENTS.md" }}
+## Pi
+
+- **Subagents**: no subagent tool is installed. When the user asks for a visible agent they can talk to, use the `rex` CLI (the `rex` skill has its guide):
+  - Start it with an explicit model and thinking: `rex run --focus=false --label <name> -c <dir> -- pi --model anthropic/<model>:<level>`.
+  - Read replies with `rex capture -b <name> --trim`.
+  - `rex block close <name>` the ones you opened when the work is done.

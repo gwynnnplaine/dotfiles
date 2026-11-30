@@ -1,6 +1,6 @@
 {
   "queryModel": {
-    "provider": "pi-claude-cli",
+    "provider": "anthropic",
     "id": "claude-haiku-5-5"
   }
 }

@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { assert, describe, it } from "@effect/vitest";
 import { ipaToCyrillic } from "./ipa.ts";
 
 const say = (ipa: string): string => {
@@ -23,19 +22,19 @@ describe("ipaToCyrillic", () => {
 	];
 	for (const [word, ipa, expected] of cases) {
 		it(word, () => {
-			assert.equal(say(ipa), expected);
+			assert.strictEqual(say(ipa), expected);
 		});
 	}
 
 	it("drops optional sounds and brackets", () => {
-		assert.equal(say("[ˈma(ɾ)]"), "ма");
+		assert.strictEqual(say("[ˈma(ɾ)]"), "ма");
 	});
 
 	it("takes the first of several alternatives", () => {
-		assert.equal(say("/ˈno(w).tɾu | ˈnoj.tɾu/"), "но́тру");
+		assert.strictEqual(say("/ˈno(w).tɾu | ˈnoj.tɾu/"), "но́тру");
 	});
 
 	it("reports unknown symbols instead of guessing", () => {
-		assert.deepEqual(ipaToCyrillic("/ˈqa/"), { ok: false, unknown: "q" });
+		assert.deepStrictEqual(ipaToCyrillic("/ˈqa/"), { ok: false, unknown: "q" });
 	});
 });
