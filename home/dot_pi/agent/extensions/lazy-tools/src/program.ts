@@ -2,10 +2,11 @@ import { buildSessionContext } from "@earendil-works/pi-coding-agent"
 import { defineProgram, PiApi, PiContext } from "@vh/pi-effect/program"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import { absurd } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
 import { enableGroup, historyOf, selectTools } from "./core.ts"
-import { GITHUB, type Group, GROUPS, RECALL, UI } from "./groups.ts"
+import { GITHUB, type Group, GROUPS, RECALL, REX, UI } from "./groups.ts"
 import { spec } from "./spec.ts"
 
 const installedTools = PiApi.useSync((pi) => new Set(pi.getAllTools().map((tool) => tool.name)))
@@ -49,7 +50,7 @@ const enable = (group: Group) => () =>
   Effect.gen(function*() {
     const pi = yield* PiApi
     const result = enableGroup(group, yield* installedTools, pi.getActiveTools())
-    switch (result._tag) {
+    switch (result.kind) {
       case "Missing":
         return {
           isError: true,
@@ -62,6 +63,8 @@ const enable = (group: Group) => () =>
           content: [{ type: "text" as const, text: `Enabled: ${group.tools.join(", ")}.` }],
           details: { enabled: group.tools }
         }
+      default:
+        return absurd<never>(result)
     }
   })
 
@@ -74,6 +77,7 @@ export default defineProgram(spec, FirstRun.layer, {
   tools: {
     [UI.loader]: enable(UI),
     [GITHUB.loader]: enable(GITHUB),
-    [RECALL.loader]: enable(RECALL)
+    [RECALL.loader]: enable(RECALL),
+    [REX.loader]: enable(REX)
   }
 })

@@ -29,16 +29,16 @@ export interface Branch {
 /** What a branch's transcript says about its tools. */
 export type History =
   /** No messages yet. */
-  | { readonly _tag: "Fresh" }
+  | { readonly kind: "Fresh" }
   /** Tool-change records declared exactly these tools. */
-  | { readonly _tag: "Declared"; readonly tools: ReadonlySet<string> }
+  | { readonly kind: "Declared"; readonly tools: ReadonlySet<string> }
   /** Messages but no tool-change records: a branch from before lazy-tools. */
-  | { readonly _tag: "Unrecorded" }
+  | { readonly kind: "Unrecorded" }
 
 export const historyOf = (messages: ReadonlyArray<AgentMessage>): History => {
-  if (messages.length === 0) return { _tag: "Fresh" }
+  if (messages.length === 0) return { kind: "Fresh" }
   const tools = declaredTools(messages)
-  return tools === undefined ? { _tag: "Unrecorded" } : { _tag: "Declared", tools }
+  return tools === undefined ? { kind: "Unrecorded" } : { kind: "Declared", tools }
 }
 
 /**
@@ -52,8 +52,8 @@ export const historyOf = (messages: ReadonlyArray<AgentMessage>): History => {
  * - A group with none of its tools installed hides its loader.
  */
 export const selectTools = (groups: ReadonlyArray<Group>, branch: Branch): ReadonlyArray<string> | undefined => {
-  if (branch.history._tag === "Unrecorded") return undefined
-  const declared = branch.history._tag === "Declared" ? branch.history.tools : undefined
+  if (branch.history.kind === "Unrecorded") return undefined
+  const declared = branch.history.kind === "Declared" ? branch.history.tools : undefined
   const hidden = new Set<string>()
   const loaders: Array<string> = []
   for (const group of groups) {
@@ -70,12 +70,12 @@ export const selectTools = (groups: ReadonlyArray<Group>, branch: Branch): Reado
 }
 
 export type Enable =
-  | { readonly _tag: "Missing"; readonly missing: ReadonlyArray<string> }
-  | { readonly _tag: "Enabled"; readonly active: ReadonlyArray<string> }
+  | { readonly kind: "Missing"; readonly missing: ReadonlyArray<string> }
+  | { readonly kind: "Enabled"; readonly active: ReadonlyArray<string> }
 
 /** Declares a group's tools in place of its loader, if every tool is installed. */
 export const enableGroup = (group: Group, installed: ReadonlySet<string>, active: ReadonlyArray<string>): Enable => {
   const missing = group.tools.filter((name) => !installed.has(name))
-  if (missing.length > 0) return { _tag: "Missing", missing }
-  return { _tag: "Enabled", active: [...new Set([...active.filter((name) => name !== group.loader), ...group.tools])] }
+  if (missing.length > 0) return { kind: "Missing", missing }
+  return { kind: "Enabled", active: [...new Set([...active.filter((name) => name !== group.loader), ...group.tools])] }
 }

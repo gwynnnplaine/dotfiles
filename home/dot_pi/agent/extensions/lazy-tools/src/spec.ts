@@ -1,6 +1,6 @@
 import { obj } from "@earendil-works/pi-schema"
 import { defineSpec, type ToolSpec } from "@vh/pi-effect/manifest"
-import { GITHUB, type Group, RECALL, UI } from "./groups.ts"
+import { GITHUB, type Group, RECALL, REX, UI } from "./groups.ts"
 
 const NO_PARAMS = obj({})
 
@@ -18,6 +18,7 @@ export const spec = defineSpec({
   tools: {
     [UI.loader]: loader(UI),
     [GITHUB.loader]: loader(GITHUB),
-    [RECALL.loader]: loader(RECALL)
+    [RECALL.loader]: loader(RECALL),
+    [REX.loader]: loader(REX)
   }
 })

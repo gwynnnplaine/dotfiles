@@ -12,20 +12,20 @@ const active = ["read", "a1", "a2", "b1", "a_enable", "b_enable"]
 describe("selectTools", () => {
   it("puts every installed group behind its loader on a fresh branch", () => {
     assert.deepStrictEqual(
-      selectTools(groups, { installed, active, history: { _tag: "Fresh" } }),
+      selectTools(groups, { installed, active, history: { kind: "Fresh" } }),
       ["read", "a_enable", "b_enable"]
     )
   })
 
   it("keeps a group the branch enabled, and hides its loader", () => {
     assert.deepStrictEqual(
-      selectTools(groups, { installed, active, history: { _tag: "Declared", tools: new Set(["read", "a1", "a2"]) } }),
+      selectTools(groups, { installed, active, history: { kind: "Declared", tools: new Set(["read", "a1", "a2"]) } }),
       ["read", "a1", "a2", "b_enable"]
     )
   })
 
   it("leaves an old branch without tool-change records alone", () => {
-    assert.isUndefined(selectTools(groups, { installed, active, history: { _tag: "Unrecorded" } }))
+    assert.isUndefined(selectTools(groups, { installed, active, history: { kind: "Unrecorded" } }))
   })
 
   it("hides the loader of a group with nothing installed", () => {
@@ -33,7 +33,7 @@ describe("selectTools", () => {
       selectTools(groups, {
         installed: new Set(["read", "a1", "a2"]),
         active: ["read", "a1", "a2", "a_enable", "b_enable"],
-        history: { _tag: "Fresh" }
+        history: { kind: "Fresh" }
       }),
       ["read", "a_enable"]
     )
@@ -43,18 +43,19 @@ describe("selectTools", () => {
 describe("enableGroup", () => {
   it("swaps the loader for the group's tools", () => {
     assert.deepStrictEqual(enableGroup(A, installed, ["read", "a_enable", "b_enable"]), {
-      _tag: "Enabled",
+      kind: "Enabled",
       active: ["read", "b_enable", "a1", "a2"]
     })
   })
 
   it("reports tools that are not installed", () => {
-    assert.deepStrictEqual(enableGroup(A, new Set(["a1"]), ["a_enable"]), { _tag: "Missing", missing: ["a2"] })
+    assert.deepStrictEqual(enableGroup(A, new Set(["a1"]), ["a_enable"]), { kind: "Missing", missing: ["a2"] })
   })
 })
 
+const tool = (name: string) => ({ name, description: "", parameters: {} })
+
 describe("declaredTools", () => {
-  const tool = (name: string) => ({ name, description: "", parameters: {} })
   const system = systemMessage
   const user = userMessage("hi")
 
