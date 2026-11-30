@@ -1,8 +1,8 @@
 {{- $rex := joinPath .chezmoi.homeDir ".local/bin/rex" -}}
 #!/usr/bin/env bash
-# Rex: validate and reload the config, write the app settings, import the
+# Rex: validate and reload the config, apply the app settings live, import the
 # theme, and set up the agent skill + hooks. Re-runs when any tracked Rex file
-# changes:
+# changes, and on the next apply after a failed run:
 {{- range (glob (joinPath .chezmoi.sourceDir "dot_config/rex/**/*")) }}
 {{- if not (stat .).isDir }}
 # {{ include . | sha256sum }}
@@ -12,7 +12,8 @@ set -uo pipefail
 
 rex={{ $rex | quote }}
 domain="com.superlogical.rex"
-settings="$HOME/.config/rex/macos-defaults.conf"
+settings="$HOME/.config/rex/app-settings.conf"
+app_wait_seconds=15
 
 if [[ ! -x "$rex" ]]; then
   echo "⚠️  rex CLI not found (launch Rex once to install its server); skipping Rex setup."
@@ -28,17 +29,42 @@ if "$rex" --autostart=false server status >/dev/null 2>&1; then
   "$rex" --autostart=false config reload >/dev/null && echo "🦖 Rex config reloaded"
 fi
 
-# 2. App settings: write each KEY TYPE VALUE line that differs.
-changed=0
-while read -r key type value; do
-  [[ -z "$key" || "$key" == \#* ]] && continue
-  current=$(defaults read "$domain" "$key" 2>/dev/null || true)
-  expected=$value
-  [[ "$type" == bool ]] && { [[ "$value" == true ]] && expected=1 || expected=0; }
-  [[ "$current" == "$expected" ]] && continue
-  defaults write "$domain" "$key" "-$type" "$value" && changed=$((changed + 1))
+# 2. App settings, applied live by the app's client.setting.* actions.
+# Remote Control is the precondition for every action, so it is the one
+# setting written as a macOS default.
+defaults write "$domain" rex.client.remoteControl -bool true
+
+app_client() {
+  "$rex" client ls --json 2>/dev/null | jq -r '[.clients[] | select(.info.kind == "app" and .connection_state != "lost")][0].client_id // empty'
+}
+
+app=$(app_client)
+if [[ -z "$app" ]]; then
+  open -g -b "$domain"
+  for (( i = 0; i < app_wait_seconds * 2; i++ )); do
+    app=$(app_client)
+    [[ -n "$app" ]] && break
+    sleep 0.5
+  done
+fi
+if [[ -z "$app" ]]; then
+  echo "❌ Rex app did not connect within ${app_wait_seconds}s; launch Rex, then run chezmoi apply"
+  exit 1
+fi
+
+failed=0
+while read -r action value; do
+  [[ -z "$action" || "$action" == \#* ]] && continue
+  if ! err=$("$rex" -C "$app" do "client.setting.$action" "value=$value" 2>&1 >/dev/null </dev/null); then
+    echo "❌ Rex setting $action=$value: $err"
+    failed=$((failed + 1))
+  fi
 done < "$settings"
-(( changed > 0 )) && echo "🦖 Wrote $changed Rex app setting(s); relaunch Rex to apply them"
+if (( failed > 0 )); then
+  echo "❌ $failed Rex setting(s) failed; if Remote Control was just turned on, relaunch Rex, then run chezmoi apply"
+  exit 1
+fi
+echo "🦖 Applied Rex app settings"
 
 # 3. Theme: import the Catppuccin pair when the app doesn't have it yet.
 # Workspace.customThemes is a JSON blob stored as plist data; plutil can't
@@ -48,9 +74,7 @@ import json, plistlib, sys
 d = plistlib.loads(sys.stdin.buffer.read())
 print(" ".join(t.get("name", "") for t in json.loads(d.get("Workspace.customThemes", b"[]"))))
 ' 2>/dev/null || true)
-# The app is the client that performs theme imports; the CLI must name it
-# when other clients (agents, scripts) are connected too.
-app=$("$rex" client ls --json 2>/dev/null | jq -r '[.clients[] | select(.info.kind == "app" and .connection_state != "lost")][0].client_id // empty')
+# The app (found in step 2) is the client that performs theme imports.
 if [[ " $themes " != *" catppuccin-latte "* || " $themes " != *" catppuccin-mocha "* ]]; then
   if [[ -n "$app" ]] && "$rex" -C "$app" "do" import_catppuccin >/dev/null 2>&1; then
     echo "🦖 Imported Catppuccin themes into Rex"

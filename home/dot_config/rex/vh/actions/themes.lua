@@ -2,7 +2,7 @@
 -- and keeps them in Workspace.customThemes. This action imports the
 -- tracked Catppuccin pair, the same Latte/Mocha as Pi. The chezmoi
 -- script runs it when the themes are missing (needs Remote Control, which
--- ../macos-defaults.conf turns on).
+-- the chezmoi script turns on).
 
 rex.action({
 	name = "import_catppuccin",

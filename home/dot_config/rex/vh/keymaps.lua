@@ -4,8 +4,8 @@
 -- vh/actions/, which vh/init.lua loads first.
 
 -- Rex has no prefix mode: a prefix is the first key of a sequence. While it is
--- pending the app shows the keys that can follow (Workspace.showsKeySequenceHints
--- in ../macos-defaults.conf). Escape cancels.
+-- pending the app shows the keys that can follow (terminal.keyboard.sequence_hints
+-- in ../app-settings.conf). Escape cancels.
 -- ctrl+; because ctrl+space is macOS input-source switching and ctrl+b is Pi.
 local P = "ctrl+;>"
 

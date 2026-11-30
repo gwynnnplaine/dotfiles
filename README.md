@@ -68,13 +68,13 @@ store to those entries, so trust is declared only there.
 
 | Tool | Effective config path |
 |---|---|
-| Rex | `~/.config/rex/` (keys, actions); app settings in `macos-defaults.conf`, written to macOS defaults |
+| Rex | `~/.config/rex/` (keys, actions); app settings in `app-settings.conf`, applied live through `client.setting.*` actions |
 | Neovim | `~/.config/nvim` |
 | Lazygit | `~/Library/Application Support/lazygit/config.yml` (`symlink_` to `~/.config`) |
 | Nushell | `~/.config/nushell/{config,env}.nu` (App Support copies are `symlink_`s) |
 | zsh | `~/.zprofile` (login env), `~/.zshrc` (bootstrap → `exec nu`) |
 
-Font: `Workspace.terminalFontName` in `~/.config/rex/macos-defaults.conf`.
+Font: `terminal.typography.font` in `~/.config/rex/app-settings.conf`.
 
 Daily shell is **Nushell**; zsh just bootstraps the env and hands off. PATH and
 aliases live in the `$env.PATH` and alias blocks of

@@ -15,7 +15,7 @@ rex/
 │   ├── resize_mode.lua    # resize/* mode
 │   └── actions/           # one custom action (or pair) per file; scratch.lua = ctrl+- floating shell
 ├── themes/                # Catppuccin Latte/Mocha theme files
-└── macos-defaults.conf    # app settings (font, Option key, hints, Remote Control)
+└── app-settings.conf      # app settings applied live via client.setting.* (font, Option key, hints)
 ```
 
 ## Reference
@@ -31,7 +31,7 @@ rex/
 - `require("vh.keymaps")` loads `vh/keymaps.lua`; `require("vh")` loads `vh/init.lua`.
 - Custom actions live in `vh/actions/`; `keymaps.lua` binds them by name.
 - Prefix is `ctrl+;>` (`local P` in `keymaps.lua`).
-- App settings (fonts, theme, tabs) go in `macos-defaults.conf`, never Lua.
+- App settings (fonts, cursor, sidebar) go in `app-settings.conf` as `ACTION VALUE` lines, never Lua.
 
 ## After editing
 
