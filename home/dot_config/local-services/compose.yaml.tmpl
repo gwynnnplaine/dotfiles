@@ -1,0 +1,29 @@
+# Local services for indiecampers (Rails), run by OrbStack. Brought up by
+# run_onchange_after_start-local-services when this file changes; restarts with
+# OrbStack after that. The app connects to localhost:5432 (DATABASE_URL in .env).
+name: local-services
+
+services:
+  postgres:
+    # Native arm64 build of PostgreSQL 17 + PostGIS 3.6 by the postgis/docker
+    # maintainer; the official postgis/postgis image is amd64-only.
+    image: imresamu/postgis:17-3.6
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      # Same superuser and auth as the Homebrew cluster it replaces: the login
+      # user, trusted, reachable from this machine only.
+      POSTGRES_USER: {{ .chezmoi.username | quote }}
+      POSTGRES_DB: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", {{ .chezmoi.username | quote }}]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres:

@@ -1,0 +1,19 @@
+{{ if lookPath "docker" -}}
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Starts (or updates) the OrbStack services in ~/.config/local-services.
+# Re-runs when the compose file changes.
+# compose.yaml: {{ include "dot_config/local-services/compose.yaml.tmpl" | sha256sum }}
+if ! docker info >/dev/null 2>&1; then
+  echo "⚠️  Docker (OrbStack) is not running; skipping local services (re-run chezmoi apply once it is)."
+  exit 0
+fi
+echo "🐘 Starting local services..."
+# The services restart with OrbStack, so OrbStack must start at login.
+orb config set app.start_at_login true
+docker compose -f "$HOME/.config/local-services/compose.yaml" up -d --wait
+{{ else -}}
+#!/usr/bin/env bash
+echo "⚠️  docker not found; skipping local services (install OrbStack, then re-run chezmoi apply)."
+{{ end -}}

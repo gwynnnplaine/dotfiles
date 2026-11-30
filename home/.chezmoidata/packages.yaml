@@ -12,39 +12,40 @@ brew:
     - "fd"
     - "fzf"
     - "gh"
-    - "bat"
-    - "btop"
     - "carapace"
     - "eza"
     - "git"
     - "git-delta"
-    - "herdr"
     - "jq"
     - "lazygit"
-    - "make"
     - "nushell"
     - "ripgrep"
     - "shellcheck"
-    - "terminal-notifier"
     - "tree-sitter-cli"
     - "worktrunk"
     - { name: "jandedobbeleer/oh-my-posh/oh-my-posh", trusted: true }
     - "chezmoi"
-    - "yazi"
     - "zoxide"
-    - { name: "keidarcy/tap/e1s", trusted: true }
     - "pnpm"
     - "awscli"
     - { name: "atlassian/acli/acli", trusted: true }
     - { name: "oven-sh/bun/bun", trusted: true }
-    # Local services for indiecampers (Rails). Data lives in
-    # /opt/homebrew/var/postgresql@17; start with `brew services start <name>`.
-    - "postgresql@17"
-    - "postgis"
+    # indiecampers (Rails). PostgreSQL + PostGIS run in OrbStack
+    # (~/.config/local-services/compose.yaml); Redis runs here, start with
+    # `brew services start redis`.
     - "redis"
+    # Ruby toolchain: rbenv builds Rubies, and the libraries below are linked by
+    # Ruby 2.6.10 and the app's native gems (psych, pg, tiny_tds, readline).
+    # Declared because, as mere dependencies, Brewfile cleanup removes them.
+    - "rbenv"
+    - "ruby-build"
+    - "libyaml"
+    - "libpq" # psql, pg_dump, pg_config for the pg gem
+    - "freetds"
+    - "gmp"
+    - "readline"
   casks:
     - "alt-tab"
-    - "ghostty"
     - "font-iosevka-nerd-font"
     - "font-maple-mono"
     - "font-geist-mono"
