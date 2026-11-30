@@ -1,0 +1,65 @@
+{{- $rex := joinPath .chezmoi.homeDir ".local/bin/rex" -}}
+#!/usr/bin/env bash
+# Rex: validate and reload the config, write the app settings, import the
+# theme, and set up the agent skill + hooks. Re-runs when any tracked Rex file
+# changes:
+{{- range (glob (joinPath .chezmoi.sourceDir "dot_config/rex/**/*")) }}
+{{- if not (stat .).isDir }}
+# {{ include . | sha256sum }}
+{{- end }}
+{{- end }}
+set -uo pipefail
+
+rex={{ $rex | quote }}
+domain="com.superlogical.rex"
+settings="$HOME/.config/rex/macos-defaults.conf"
+
+if [[ ! -x "$rex" ]]; then
+  echo "⚠️  rex CLI not found (launch Rex once to install its server); skipping Rex setup."
+  exit 0
+fi
+
+# 1. Config: check, then reload a running server.
+if ! "$rex" config check >/dev/null; then
+  echo "❌ Rex config has errors; run: rex config check"
+  exit 1
+fi
+if "$rex" --autostart=false server status >/dev/null 2>&1; then
+  "$rex" --autostart=false config reload >/dev/null && echo "🦖 Rex config reloaded"
+fi
+
+# 2. App settings: write each KEY TYPE VALUE line that differs.
+changed=0
+while read -r key type value; do
+  [[ -z "$key" || "$key" == \#* ]] && continue
+  current=$(defaults read "$domain" "$key" 2>/dev/null || true)
+  expected=$value
+  [[ "$type" == bool ]] && { [[ "$value" == true ]] && expected=1 || expected=0; }
+  [[ "$current" == "$expected" ]] && continue
+  defaults write "$domain" "$key" "-$type" "$value" && changed=$((changed + 1))
+done < "$settings"
+(( changed > 0 )) && echo "🦖 Wrote $changed Rex app setting(s); relaunch Rex to apply them"
+
+# 3. Theme: import the Catppuccin pair when the app doesn't have it yet.
+# Workspace.customThemes is a JSON blob stored as plist data; plutil can't
+# address a key with a dot in it, so python decodes it.
+themes=$(defaults export "$domain" - 2>/dev/null | python3 -I -c '
+import json, plistlib, sys
+d = plistlib.loads(sys.stdin.buffer.read())
+print(" ".join(t.get("name", "") for t in json.loads(d.get("Workspace.customThemes", b"[]"))))
+' 2>/dev/null || true)
+# The app is the client that performs theme imports; the CLI must name it
+# when other clients (agents, scripts) are connected too.
+app=$("$rex" client ls --json 2>/dev/null | jq -r '[.clients[] | select(.info.kind == "app" and .connection_state != "lost")][0].client_id // empty')
+if [[ " $themes " != *" catppuccin-latte "* || " $themes " != *" catppuccin-mocha "* ]]; then
+  if [[ -n "$app" ]] && "$rex" -C "$app" "do" import_catppuccin >/dev/null 2>&1; then
+    echo "🦖 Imported Catppuccin themes into Rex"
+  else
+    echo "⚠️  Could not import the Rex themes (app not running, or Remote Control off until relaunch); run 'Import Catppuccin' from the Rex palette"
+  fi
+fi
+
+# 4. Agents: the rex skill (~/.agents/skills/rex) and Claude Code hook. Rex
+# owns both; modify_private_settings.json leaves the hook alone.
+"$rex" skill setup >/dev/null && echo "🦖 Rex agent skill and hooks are set up"
+exit 0

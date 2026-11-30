@@ -9,13 +9,13 @@ Managed with [chezmoi](https://www.chezmoi.io/) for reproducible, idempotent set
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 # 2. Everything else
 brew install chezmoi && chezmoi init --apply gwynnnplaine/dotfiles
-# 3. Once more: scripts that check for a tool (herdr, nu, npm) were planned
+# 3. Once more: scripts that check for a tool (rex, nu, npm) were planned
 #    before Homebrew installed it
 chezmoi apply
 ```
 
 `apply` installs Homebrew packages, writes the files and symlinks, generates the
-Nushell integrations, installs Pi, npm globals, skills and Herdr plugins. The
+Nushell integrations, installs Pi, npm globals and skills, and configures Rex. The
 scripts live in `home/.chezmoiscripts/`.
 
 ## Layout
@@ -68,13 +68,13 @@ store to those entries, so trust is declared only there.
 
 | Tool | Effective config path |
 |---|---|
-| Ghostty / cmux | `~/.config/ghostty/config` (cmux renders terminals via libghostty and reads this) |
+| Rex | `~/.config/rex/` (keys, actions); app settings in `macos-defaults.conf`, written to macOS defaults |
 | Neovim | `~/.config/nvim` |
 | Lazygit | `~/Library/Application Support/lazygit/config.yml` (`symlink_` to `~/.config`) |
 | Nushell | `~/.config/nushell/{config,env}.nu` (App Support copies are `symlink_`s) |
 | zsh | `~/.zprofile` (login env), `~/.zshrc` (bootstrap → `exec nu`) |
 
-Font: set by a profile in `~/.config/ghostty/fonts/` (`geist`, `maple`, `iosevka`); swap the `config-file` line in the ghostty config to change it.
+Font: `Workspace.terminalFontName` in `~/.config/rex/macos-defaults.conf`.
 
 Daily shell is **Nushell**; zsh just bootstraps the env and hands off. PATH and
 aliases live in the `$env.PATH` and alias blocks of
@@ -97,7 +97,7 @@ itself; it runs on the active Node, which must be >= 22.19.
 
 ## What's managed via chezmoi
 
-- `~/.config/ghostty/config`
+- `~/.config/rex/**`
 - `~/.config/nvim/**`
 - `~/.config/lazygit/config.yml`
 - `~/.config/nushell/{config,env}.nu`
