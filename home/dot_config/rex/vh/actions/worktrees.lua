@@ -129,7 +129,8 @@ rex.action({
 
 		for _, w in ipairs(windows()) do
 			if w.label == branch then
-				rex.session.focus_window({ window_id = w.id })
+				-- The app shows its own active tab: session.select moves it there.
+				rex.client.queue("session.select", { session_id = ctx.session_id, window_id = w.id })
 				return
 			end
 		end
@@ -147,13 +148,15 @@ rex.action({
 			end
 			options = { command = argv, cwd = cwd }
 		end
-		local _, create_err = rex.session.new_window({
+		local created, create_err = rex.session.new_window({
 			window_label = branch,
 			layout = rex.layout.block({ flavor = util.SHELL_FLAVOR, options = options }),
 		})
-		if create_err then
+		if not created then
 			rex.log("warn", "worktree_open: " .. tostring(create_err))
+			return
 		end
+		rex.client.queue("session.select", { session_id = ctx.session_id, window_id = created.window_id })
 	end,
 })
 
