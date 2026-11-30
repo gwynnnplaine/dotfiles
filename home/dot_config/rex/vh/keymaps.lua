@@ -65,6 +65,7 @@ rex.bind(P .. "t", "lazygit")
 rex.bind(P .. "f", "worktree_open") -- f as in fzf
 rex.bind(P .. "shift+f", "worktree_remove")
 
--- Scratch shell: no prefix, one key in and out. ctrl+= is the quick terminal
--- (a global shortcut recorded in Settings > Interface > Quick Terminal).
+-- Scratch shell: no prefix, one key in and out. ctrl+= shows and
+-- hides Rex from any app: a global shortcut (Toggle Visibility) recorded in
+-- Settings > Global Shortcuts, which the config file can't set.
 rex.bind("ctrl+-", "scratch_toggle")
