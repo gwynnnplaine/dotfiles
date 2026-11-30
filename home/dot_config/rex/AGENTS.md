@@ -13,7 +13,7 @@ rex/
 │   ├── keymaps.lua        # every ctrl+; prefix binding
 │   ├── smart_splits.lua   # ctrl+h/j/k/l; passes through to vim and agents
 │   ├── resize_mode.lua    # resize/* mode
-│   └── actions/           # one custom action (or pair) per file; scratch.lua = ctrl+= floating shell
+│   └── actions/           # one custom action (or pair) per file; scratch.lua = ctrl+- floating shell
 ├── themes/                # Catppuccin Latte/Mocha theme files
 └── macos-defaults.conf    # app settings (font, Option key, hints, Remote Control)
 ```
