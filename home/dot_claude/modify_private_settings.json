@@ -8,5 +8,8 @@ current="$(cat)"
 printf '%s\n' "$current" | jq '
   .attribution = {"commit": "", "pr": ""}
   | .env.CLAUDE_CODE_PLUGIN_DIRS = "~/.claude/mods/footer-line"
+  | .env.CLAUDE_CODE_SHELL = "bash"
+  | .autoCompactWindow = 250000
+  | .theme = "custom:catppuccin-mocha"
   | del(.statusLine)
 '

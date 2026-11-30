@@ -23,30 +23,10 @@ Everything is designed and written under one hard rule: **explicit, declarative 
 3. **Practice restraint.** Build what was asked. Every feature, option, dependency, and file is a claim on the codebase and the user's attention; extras go to the user as suggestions.
 4. **Preserve option value.** Prefer changes that keep future moves open, and name any one-way door (schema, public API, data migration, deleted history) before walking through it.
 
-## Shell
-
-Every command runs in Nushell, never bash or zsh. Pi's shell tool runs `nu` directly (`shellPath`); in any harness that spawns bash, wrap the command: `nu -c '<nushell>'`. Herdr panes already run Nushell.
-
-- `$env.VAR` and `(cmd)`, not `$VAR` and `$(cmd)`.
-- No `&&` or `||`: chain with `;`, gate with `if` or `try { } catch { }`.
-- Only the last pipeline's value is printed; `print` earlier ones (external commands stream on their own).
-- Redirect with `o> file` and `o>> file`; discard with `| ignore`, or `o+e>| ignore` to drop stderr too.
-- Prefix an external with `^` when a built-in shares its name (`^ls`).
-- Interpolate whole tokens: `-f $"body=($var)"`, since `body=$var` sends the literal text.
-- `do { cmd } | complete` returns exit code, stdout, and stderr together.
-
 ## Subagents
 
 Never start a subagent on your own initiative: spawn one only when the user explicitly asks, and exactly as many as asked. Otherwise do the work yourself, however large it is.
 
-When asked:
+A skill the user invoked by name counts as the ask for the subagents it names, and for no others; a skill you loaded on your own does not.
 
-- Use `spawn_agent`, steered with `send_message`. Results arrive on their own; call `wait_agent` only when the next step depends on the answer.
-- Size it with `model` and `thinking`: haiku for lookups and research (`researcher` template), opus for everything else, including any code change.
-- Write the task self-contained: goal, paths, constraints, and what the answer must contain. The child sees no conversation, AGENTS.md, or skills beyond its template.
-
-When the user asks for a Herdr pane or tab (a visible agent they can talk to), use the `herdr_*` tools instead:
-
-- Start `pi` with an explicit model and thinking: `agentArgs: ["--model", "pi-claude-cli/<model>:<level>"]`. Use `pi-claude-cli`, never `anthropic/`: direct Anthropic OAuth is billed as extra usage.
-- Read replies with `herdr_agent read` and `source: "recent"`; the visible screen often shows only the editor and footer.
-- Close panes you opened when the work is done.
+When asked, write the task self-contained: goal, paths, constraints, and what the answer must contain. The child sees no conversation, AGENTS.md, or skills beyond what its tool or template gives it. Each harness's own file names the tools.

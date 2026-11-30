@@ -11,11 +11,3 @@
     stripComponents = 3
     include = ["*/skills/bro/**"]
     refreshPeriod = "168h"
-
-[".agents/skills/writing-for-agents"]
-    type = "archive"
-    url = "https://github.com/mattpocock/skills/archive/main.tar.gz"
-    exact = true
-    stripComponents = 4
-    include = ["*/skills/productivity/writing-for-agents/**"]
-    refreshPeriod = "168h"

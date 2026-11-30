@@ -1,9 +1,10 @@
 ---
-name: commit
+name: vh-commit
+disable-model-invocation: true
 description: >
   git commit workflow plus terse, exact Conventional Commits messages. Inspects the staged change,
   writes the message, and runs git to apply it. Use when user says "commit", "write a commit",
-  "commit message", "generate commit", "/commit", or is sealing work in a git repo.
+  "commit message", "generate commit", "/vh-commit", or is sealing work in a git repo.
 ---
 
 # commit (git)
@@ -17,11 +18,12 @@ Terse and exact. Conventional Commits. No fluff. **Why over what.** Then apply w
    `git add -p`) or say so.
 2. **Write** the message (rules below).
 3. **Apply** — pipe the full multi-line message to git via stdin:
-   ```nu
-   "<full message>" | git commit -F -            # commit staged changes
+   ```bash
+   git commit -F - <<'EOF'
+   <full message>
+   EOF
    ```
-   Bash fallback: `git commit -F - <<'EOF' … EOF`. Use `git commit --amend -F -` to rewrite the
-   last (unpushed) commit.
+   Use `git commit --amend -F -` the same way to rewrite the last (unpushed) commit.
 
 ## Subject line
 
@@ -78,4 +80,4 @@ before 2026-06-01. Old route returns 410 after that date.
 ## Boundaries
 
 Applies the message via `git commit` only. Does **not** push, rebase, or move branches unless
-asked. Always inspect before writing. "normal mode" / "stop caveman" → verbose message style.
+asked. Always inspect before writing.
