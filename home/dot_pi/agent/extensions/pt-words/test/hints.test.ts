@@ -18,11 +18,9 @@ describe("hintOf", () => {
 		["obrigado", "кінцеве o звучить як у"],
 		["olá", undefined],
 	];
-	for (const [pt, expected] of cases) {
-		it(pt, () => {
-			assert.strictEqual(hintFor(pt), expected);
-		});
-	}
+	it.each(cases)("%s", (pt, expected) => {
+		assert.strictEqual(hintFor(pt), expected);
+	});
 
 	it("nasal wins over other rules", () => {
 		assert.strictEqual(hintFor("não"), "(н) — через ніс, язик не торкається піднебіння");

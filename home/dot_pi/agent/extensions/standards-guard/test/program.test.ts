@@ -3,17 +3,17 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { layer as programLayer, review } from "../src/program.ts"
 
-layer(programLayer)("review", (it) => {
-  const project = (hasAgentsMd: boolean) =>
-    Effect.gen(function*() {
-      const fs = yield* FileSystem.FileSystem
-      const dir = yield* fs.makeTempDirectoryScoped()
-      if (hasAgentsMd) yield* fs.writeFileString(`${dir}/AGENTS.md`, "# rules")
-      yield* fs.makeDirectory(`${dir}/src`)
-      yield* fs.writeFileString(`${dir}/src/a.ts`, "// note\n")
-      return dir
-    })
+const project = (hasAgentsMd: boolean) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const dir = yield* fs.makeTempDirectoryScoped()
+    if (hasAgentsMd) yield* fs.writeFileString(`${dir}/AGENTS.md`, "# rules")
+    yield* fs.makeDirectory(`${dir}/src`)
+    yield* fs.writeFileString(`${dir}/src/a.ts`, "// note\n")
+    return dir
+  })
 
+layer(programLayer)("review", (it) => {
   it.effect("reports a write inside an AGENTS.md project, with the line", () =>
     Effect.gen(function*() {
       const dir = yield* project(true)

@@ -106,12 +106,23 @@ export const defineSpec = <const S extends Spec>(spec: S): S => spec
 /** The event names `S` subscribes to. */
 export type SpecEvent<S extends Spec> = keyof S["events"] & EventName
 
+/** A handler for event `K` as Pi calls it, given context `C`. */
+export type EventHandler<K extends EventName, C = ExtensionContext> = (
+  event: EventMap[K]["event"],
+  ctx: C
+) => Promise<EventMap[K]["result"] | void>
+
 /**
  * A started program: one dispatcher per callback kind over one Effect runtime.
  * Each takes the spec name it was registered under; the program owns the typed handlers.
+ * Tool params arrive undecoded: the program decodes them with the tool's schema.
  */
-export interface Started<S extends Spec> {
-  readonly event: (name: SpecEvent<S>, payload: unknown, ctx: ExtensionContext) => Promise<unknown>
+export interface Started<S extends Spec, C = ExtensionContext> {
+  readonly event: <K extends SpecEvent<S>>(
+    name: K,
+    payload: EventMap[K]["event"],
+    ctx: C
+  ) => Promise<EventMap[K]["result"] | void>
   readonly command: (name: keyof S["commands"] & string, args: string, ctx: ExtensionCommandContext) => Promise<void>
   readonly tool: (
     name: keyof S["tools"] & string,
@@ -128,45 +139,93 @@ export interface Program<S extends Spec> {
 
 export type LoadProgram<S extends Spec> = () => Promise<{ readonly default: Program<S> }>
 
-type AnyHandler = (event: unknown, ctx: ExtensionContext) => Promise<unknown>
+/**
+ * What registration needs from Pi; tests pass a fake. `C` is the context
+ * events carry: Pi's `ExtensionContext`, or a test's small stand-in.
+ */
+export interface Host<C> {
+  readonly on: <K extends EventName>(name: K, handler: EventHandler<K, C>) => void
+  readonly registerCommand: ExtensionAPI["registerCommand"]
+  readonly registerTool: ExtensionAPI["registerTool"]
+}
+
+/** The part of an event context a failed program load is reported through. */
+export interface Notifies {
+  readonly ui: { readonly notify: (message: string, type: "error") => void }
+}
 
 /**
- * The Pi extension factory. Registers the spec synchronously; the program is
- * imported once, on its first callback, and its runtime is disposed on
- * `session_shutdown`. Detached handlers queued before shutdown are dropped.
+ * One `pi.on` per event, each checked against Pi's overload for that name, so
+ * a handler's payload and result types are Pi's own. A key added to EventMap
+ * is a compile error here until it has its line.
  */
-export const defineExtension = <S extends Spec>(spec: S, load: LoadProgram<S>) => (pi: ExtensionAPI): void => {
-  let started: Promise<Started<S>> | undefined
-  const program = (): Promise<Started<S>> => (started ??= load().then((module) => module.default.start(pi)))
+const ON: { readonly [K in EventName]: (pi: ExtensionAPI, handler: EventHandler<K>) => void } = {
+  session_start: (pi, handler) => { pi.on("session_start", handler) },
+  session_shutdown: (pi, handler) => { pi.on("session_shutdown", handler) },
+  session_tree: (pi, handler) => { pi.on("session_tree", handler) },
+  session_compact: (pi, handler) => { pi.on("session_compact", handler) },
+  context: (pi, handler) => { pi.on("context", handler) },
+  before_agent_start: (pi, handler) => { pi.on("before_agent_start", handler) },
+  agent_start: (pi, handler) => { pi.on("agent_start", handler) },
+  agent_end: (pi, handler) => { pi.on("agent_end", handler) },
+  agent_settled: (pi, handler) => { pi.on("agent_settled", handler) },
+  after_provider_response: (pi, handler) => { pi.on("after_provider_response", handler) },
+  turn_start: (pi, handler) => { pi.on("turn_start", handler) },
+  turn_end: (pi, handler) => { pi.on("turn_end", handler) },
+  message_end: (pi, handler) => { pi.on("message_end", handler) },
+  model_select: (pi, handler) => { pi.on("model_select", handler) },
+  tool_call: (pi, handler) => { pi.on("tool_call", handler) },
+  tool_result: (pi, handler) => { pi.on("tool_result", handler) },
+  input: (pi, handler) => { pi.on("input", handler) }
+}
+
+/**
+ * Registers `spec` on `host`. `start` runs once, on the first callback, and
+ * the program it returns is disposed on `session_shutdown`. Detached handlers
+ * queued before shutdown are dropped.
+ */
+export const register = <S extends Spec, C extends Notifies>(
+  spec: S,
+  host: Host<C>,
+  start: () => Promise<Started<S, C>>
+): void => {
+  let started: Promise<Started<S, C>> | undefined
+  const program = (): Promise<Started<S, C>> => (started ??= start())
 
   let shutDown = false
-  const detach = (name: SpecEvent<S>, event: unknown, ctx: ExtensionContext): void => {
+  const detach = <K extends SpecEvent<S>>(name: K, event: EventMap[K]["event"], ctx: C): void => {
     setTimeout(() => {
       if (shutDown) return
       program().then(
-        (started) => started.event(name, event, ctx),
+        (running) => running.event(name, event, ctx),
         (error: unknown) => ctx.ui.notify(`${spec.name}: loading failed:\n${String(error)}`, "error")
       )
     }, 0)
   }
 
-  // SAFETY: ExtensionAPI.on has one overload per event name; EventMap mirrors them, so Pi passes `name`'s payload.
-  const on = pi.on.bind(pi) as unknown as (name: EventName, handler: AnyHandler) => void
-  // SAFETY: Object.entries widens keys to string; `spec.events` is keyed by SpecEvent<S>.
-  const events = Object.entries(spec.events) as ReadonlyArray<[SpecEvent<S>, Dispatch]>
-  for (const [name, dispatch] of events) {
+  const subscribe = (name: SpecEvent<S>, dispatch: Dispatch): void => {
     switch (dispatch) {
       case "awaited":
-        on(name, async (event, ctx) => (await program()).event(name, event, ctx))
+        host.on(name, async (event, ctx) => (await program()).event(name, event, ctx))
         break
       case "detached":
-        on(name, async (event, ctx) => detach(name, event, ctx))
+        host.on(name, async (event, ctx) => detach(name, event, ctx))
         break
+      default:
+        return absurd(dispatch)
     }
   }
 
+  /** Object.keys widens to string; this checks a key really is one of the spec's events. */
+  const isSpecEvent = (name: string): name is SpecEvent<S> => Object.hasOwn(ON, name) && Object.hasOwn(spec.events, name)
+  for (const name of Object.keys(spec.events)) {
+    if (!isSpecEvent(name)) continue
+    const dispatch = spec.events[name]
+    if (dispatch !== undefined) subscribe(name, dispatch)
+  }
+
   for (const [name, command] of Object.entries(spec.commands)) {
-    pi.registerCommand(name, {
+    host.registerCommand(name, {
       description: command.description,
       getArgumentCompletions: (prefix) =>
         command.completions.filter((value) => value.startsWith(prefix)).map((value) => ({ value, label: value })),
@@ -175,7 +234,7 @@ export const defineExtension = <S extends Spec>(spec: S, load: LoadProgram<S>) =
   }
 
   for (const [name, tool] of Object.entries(spec.tools)) {
-    pi.registerTool({
+    host.registerTool({
       name,
       label: tool.label,
       description: tool.description,
@@ -185,8 +244,25 @@ export const defineExtension = <S extends Spec>(spec: S, load: LoadProgram<S>) =
     })
   }
 
-  pi.on("session_shutdown", async () => {
+  host.on("session_shutdown", async () => {
     shutDown = true
     if (started !== undefined) await (await started).dispose()
   })
 }
+
+/** A value of type `never`: a `switch` reached its `default` with every case handled. */
+const absurd = (value: never): never => {
+  throw new Error(`unreachable: ${String(value)}`)
+}
+
+/** The Pi extension factory: registers `spec` on Pi and loads the program with `import()` on its first callback. */
+export const defineExtension = <S extends Spec>(spec: S, load: LoadProgram<S>) => (pi: ExtensionAPI): void =>
+  register(
+    spec,
+    {
+      on: (name, handler) => ON[name](pi, handler),
+      registerCommand: pi.registerCommand.bind(pi),
+      registerTool: pi.registerTool.bind(pi)
+    },
+    () => load().then((module) => module.default.start(pi))
+  )

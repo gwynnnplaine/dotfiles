@@ -150,14 +150,16 @@ const pt = (args: string) =>
         return
       }
       case "skip":
-        return yield* update(ctx, (progress) => advance(skipCurrent(progress)))
+        yield* update(ctx, (progress) => advance(skipCurrent(progress)))
+        return
       case "on":
       case "off": {
         const display = argument.value
-        return yield* update(ctx, (progress) => {
+        yield* update(ctx, (progress) => {
           const toggled: Progress = { ...progress, display }
           return display === "on" && toggled.current === undefined ? advance(toggled) : Effect.succeed(toggled)
         })
+        return
       }
     }
   })

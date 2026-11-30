@@ -83,7 +83,7 @@ function bare(ipa: string): string {
 }
 
 function tokenize(ipa: string): { readonly segments: readonly Segment[]; readonly unknown: string | undefined } {
-	const chars = [...stripOptional(bare(ipa)).normalize("NFD")];
+	const chars = Array.from(stripOptional(bare(ipa)).normalize("NFD"));
 	const segments: Segment[] = [];
 	let isStressNext = false;
 	for (let i = 0; i < chars.length; i += 1) {

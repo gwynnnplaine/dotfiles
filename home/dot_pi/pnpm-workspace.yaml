@@ -13,7 +13,10 @@ catalog:
   "@effect/platform-node": 4.1.7
   "@effect/vitest": 4.1.7
   vitest: 5.1.2
-  typescript: 7.0.2
+  # tsrs: the Rust port of TypeScript 7 (oxc-project). It typechecks (tsrs) and
+  # backs oxlint's type-aware rules (tsrs-lint, found in place of tsgolint).
+  tsrs: 7.1.0-beta.tsrs6
+  oxlint: 1.93.0
   "@types/node": 26.6.11
   # Host packages: Pi maps these imports to its own copies at runtime, so they
   # are dev-only (types and tests). Keep them on the installed Pi version.

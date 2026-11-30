@@ -3,6 +3,7 @@
  * passive spaced-repetition scheduler. No I/O, no clock, no UI.
  */
 
+import { absurd } from "effect/Function";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
@@ -72,9 +73,10 @@ export const emptyProgress: Progress = { version: 1, display: "on", cards: new M
 /** Curriculum ids are plain strings; the brand marks them as checked. */
 export const wordId = (pt: string): WordId => WordId.make(pt);
 
+const pad = (n: number): string => String(n).padStart(2, "0");
+
 /** Local calendar day, so the daily new-word cap resets at the user's midnight. */
 export function dayKeyOf(date: Date): DayKey {
-	const pad = (n: number): string => String(n).padStart(2, "0");
 	return DayKey.make(`${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`);
 }
 
@@ -86,7 +88,7 @@ export function pickNext(words: readonly Word[], progress: Progress, nowMs: numb
 			const word = byId.get(id);
 			return word !== undefined && card.kind === "learning" && card.dueAtMs <= nowMs ? [{ word, card }] : [];
 		})
-		.sort((a, b) => a.card.dueAtMs - b.card.dueAtMs);
+		.toSorted((a, b) => a.card.dueAtMs - b.card.dueAtMs);
 	const mostOverdue = due[0];
 	if (mostOverdue !== undefined) {
 		return { kind: "review", word: mostOverdue.word, seen: mostOverdue.card.seen };
@@ -103,20 +105,8 @@ export function pickNext(words: readonly Word[], progress: Progress, nowMs: numb
 	return fresh === undefined ? { kind: "rest" } : { kind: "new", word: fresh };
 }
 
-function nextSeen(seen: Seen): Seen | "done" {
-	switch (seen) {
-		case 1:
-			return 2;
-		case 2:
-			return 3;
-		case 3:
-			return 4;
-		case 4:
-			return 5;
-		case 5:
-			return "done";
-	}
-}
+/** The exposure count after one more exposure; a word retires after its fifth. */
+const NEXT_SEEN: Readonly<Record<Seen, Seen | "done">> = { 1: 2, 2: 3, 3: 4, 4: 5, 5: "done" };
 
 /** The learning word after the current one, in introduction order, wrapping around. Used while nothing is due, so the screen still changes. */
 function nextInCycle(progress: Progress): WordId | undefined {
@@ -143,7 +133,7 @@ export function expose(progress: Progress, pick: Pick, nowMs: number, today: Day
 		case "review": {
 			const previous = progress.cards.get(pick.word.id);
 			const introducedOn = previous?.kind === "learning" ? previous.introducedOn : today;
-			const seen = nextSeen(pick.seen);
+			const seen = NEXT_SEEN[pick.seen];
 			cards.set(
 				pick.word.id,
 				seen === "done"
@@ -152,6 +142,8 @@ export function expose(progress: Progress, pick: Pick, nowMs: number, today: Day
 			);
 			return { ...progress, cards, current: pick.word.id };
 		}
+		default:
+			return absurd(pick);
 	}
 }
 

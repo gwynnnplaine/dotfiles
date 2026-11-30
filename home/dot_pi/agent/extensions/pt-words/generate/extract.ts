@@ -116,7 +116,7 @@ async function main(): Promise<void> {
 	await readEntries(kaikkiPath, (word) => missing.has(word), entries);
 
 	const candidates: Candidate[] = [...scores]
-		.sort((a, b) => b[1] - a[1])
+		.toSorted((a, b) => b[1] - a[1])
 		.flatMap(([pt, score]) => {
 			const lemmaEntries = (entries.get(pt) ?? []).filter((entry) => !entry.isBrazilOnly && entry.glosses.length > 0);
 			if (lemmaEntries.length === 0 || pt.length < 2) {

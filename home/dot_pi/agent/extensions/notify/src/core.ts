@@ -24,11 +24,12 @@ export const lastAssistantText = (messages: ReadonlyArray<AgentMessage>): string
 }
 
 /**
- * The notification for a reply rendered to plain text. Control characters are
- * dropped: BEL or ESC in the body would end the OSC sequence early.
+ * The notification for a reply rendered to plain text. Control characters (C0,
+ * DEL and C1) are dropped: BEL, ESC or ST in the body would end the OSC
+ * sequence early.
  */
 export const formatNotification = (plain: string): Notification => {
-  const normalized = plain.replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim()
+  const normalized = plain.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim()
   if (normalized === "") return { title: "Ready for input", body: "" }
   const body = normalized.length > MAX_BODY ? `${normalized.slice(0, MAX_BODY - 1)}…` : normalized
   return { title: "π", body }

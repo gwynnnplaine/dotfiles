@@ -78,7 +78,7 @@ describe("windowOf", () => {
 
   it("adds the prompt prefix before the first reply", () => {
     assert.deepStrictEqual(windowOf(usage, 500, false), {
-      _tag: "Known",
+      kind: "Known",
       size: 10_000,
       used: 1500,
       free: 8500,
@@ -89,12 +89,12 @@ describe("windowOf", () => {
 
   it("trusts measured usage once a reply exists", () => {
     const window = windowOf(usage, 500, true)
-    assert.strictEqual(window._tag === "Known" ? window.used : undefined, 1000)
+    assert.strictEqual(window.kind === "Known" ? window.used : undefined, 1000)
   })
 
   it("is unknown without an estimate, as right after a compaction", () => {
-    assert.deepStrictEqual(windowOf({ ...usage, tokens: null }, 500, true), { _tag: "Unknown" })
-    assert.deepStrictEqual(windowOf(undefined, 500, true), { _tag: "Unknown" })
+    assert.deepStrictEqual(windowOf({ ...usage, tokens: null }, 500, true), { kind: "Unknown" })
+    assert.deepStrictEqual(windowOf(undefined, 500, true), { kind: "Unknown" })
   })
 })
 

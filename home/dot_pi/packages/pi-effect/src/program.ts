@@ -7,7 +7,8 @@
  * - events fail open: the cause is shown with `ui.notify` and the handler
  *   returns nothing, so a broken extension never blocks a tool call or a turn.
  * - commands report the same way; there is no caller to return to.
- * - tools reject with the pretty cause, which Pi turns into an error result.
+ * - tools reject with the pretty cause, which Pi turns into an error result,
+ *   and on params their schema rejects (Pi checks them first, so this is a defect).
  * Interruption (Pi's abort signal, or shutdown) is silent.
  */
 import type {
@@ -23,7 +24,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
-import type { Static } from "@earendil-works/pi-schema"
+import { compile, type Static } from "@earendil-works/pi-schema"
 import type { EventMap, Program, Spec, SpecEvent, Started } from "./manifest.ts"
 
 /** The extension's handle on Pi: register entries, send messages, read session state. */
@@ -77,14 +78,10 @@ export const defineProgram = <S extends Spec, R, E>(
 ): Program<S> => ({
   start: (pi): Started<S> => {
     const runtime = ManagedRuntime.make(Layer.provideMerge(layer, Layer.succeed(PiApi, pi)))
-    type Run = R | PiApi
-
     return {
       event: async (name, payload, ctx) => {
-        // SAFETY: the manifest subscribes `name` with Pi's overload for `name`, so `payload` is EventMap[name]["event"].
-        const handler = handlers.events[name] as (event: unknown) => Effect.Effect<unknown, unknown, Run | PiContext>
         const exit = await runtime.runPromiseExit(
-          Effect.provideService(handler(payload), PiContext, ctx),
+          Effect.provideService(handlers.events[name](payload), PiContext, ctx),
           { signal: ctx.signal }
         )
         if (Exit.isSuccess(exit)) return exit.value
@@ -99,9 +96,18 @@ export const defineProgram = <S extends Spec, R, E>(
         if (Exit.isFailure(exit)) report(ctx, `${spec.name}: /${name}`, exit.cause)
       },
       tool: async (name, params, signal, ctx) => {
-        // SAFETY: Pi validates `params` against this tool's pi-schema schema before execute.
-        const handler = handlers.tools[name] as (params: unknown) => Effect.Effect<AgentToolResult<unknown>, unknown, Run | PiToolContext>
-        const exit = await runtime.runPromiseExit(Effect.provideService(handler(params), PiToolContext, ctx), { signal })
+        // Pi validated `params` against this schema already; decoding again
+        // (one schema compile, well under 1 ms) gives the handler a typed value.
+        const tool = spec.tools[name]
+        if (tool === undefined) throw new Error(`${spec.name}: no tool ${name} in the spec`)
+        const decoded = compile<S["tools"][typeof name]["parameters"]>(tool.parameters).validate(params)
+        if (!decoded.ok) {
+          throw new Error(`${spec.name}: ${name} got parameters its schema rejects: ${JSON.stringify(decoded.errors)}`)
+        }
+        const exit = await runtime.runPromiseExit(
+          Effect.provideService(handlers.tools[name](decoded.value), PiToolContext, ctx),
+          { signal }
+        )
         if (Exit.isSuccess(exit)) return exit.value
         throw new Error(`${spec.name}: ${name} failed:\n${Cause.pretty(exit.cause)}`)
       },

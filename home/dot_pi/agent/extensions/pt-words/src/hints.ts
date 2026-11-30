@@ -19,9 +19,9 @@ const RULES: readonly HintRule[] = [
 	{ matches: (word) => word.id.includes("lh"), hint: "lh — мʼяке ль, як у «льон»" },
 	{ matches: (word) => word.id.includes("nh"), hint: "nh — нь, як у «няня»" },
 	{ matches: (word) => /s(?=[^aeiouáéíóúâêôãõà\s]|$)/u.test(word.id) && ipaOf(word).includes("ʃ"), hint: "s перед приголосним і в кінці — ш" },
-	{ matches: (word) => /e$/.test(word.id) && /ɨ[/\]]?$/.test(ipaOf(word)), hint: "кінцеве e майже не чути" },
+	{ matches: (word) => word.id.endsWith("e") && /ɨ[/\]]?$/.test(ipaOf(word)), hint: "кінцеве e майже не чути" },
 	{ matches: (word) => word.id.includes("ç"), hint: "ç — завжди с" },
-	{ matches: (word) => /o$/.test(word.id) && /u[/\]]?$/.test(ipaOf(word)), hint: "кінцеве o звучить як у" },
+	{ matches: (word) => word.id.endsWith("o") && /u[/\]]?$/.test(ipaOf(word)), hint: "кінцеве o звучить як у" },
 ];
 
 export function hintOf(word: Word): string | undefined {

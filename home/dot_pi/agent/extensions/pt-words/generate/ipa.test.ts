@@ -20,11 +20,9 @@ describe("ipaToCyrillic", () => {
 		["estar", "/ɨʃˈtaɾ/", "ишта́р"],
 		["sim", "/ˈsĩ/", "сі(н)"],
 	];
-	for (const [word, ipa, expected] of cases) {
-		it(word, () => {
-			assert.strictEqual(say(ipa), expected);
-		});
-	}
+	it.each(cases)("%s", (_word, ipa, expected) => {
+		assert.strictEqual(say(ipa), expected);
+	});
 
 	it("drops optional sounds and brackets", () => {
 		assert.strictEqual(say("[ˈma(ɾ)]"), "ма");

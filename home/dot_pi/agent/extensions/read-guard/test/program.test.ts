@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { check, layer as programLayer } from "../src/program.ts"
 
-layer(programLayer)("check", (it) => {
+layer(programLayer)("check", (test) => {
   const fixture = Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const dir = yield* fs.makeTempDirectoryScoped()
@@ -12,20 +12,20 @@ layer(programLayer)("check", (it) => {
     return dir
   })
 
-  it.effect("passes a small file", () =>
+  test.effect("passes a small file", () =>
     Effect.gen(function*() {
       const dir = yield* fixture
       assert.isUndefined(yield* check("cat small.ts", dir, "/home"))
     }))
 
-  it.effect("blocks a large file, resolved through a leading cd", () =>
+  test.effect("blocks a large file, resolved through a leading cd", () =>
     Effect.gen(function*() {
       const dir = yield* fixture
       const block = yield* check(`cd ${dir} && cat big.log`, "/", "/home")
       assert.isTrue(block?.reason.includes("big.log (40KB)"))
     }))
 
-  it.effect("counts a missing file or a directory as 0 bytes", () =>
+  test.effect("counts a missing file or a directory as 0 bytes", () =>
     Effect.gen(function*() {
       const dir = yield* fixture
       assert.isUndefined(yield* check("cat missing.ts .", dir, "/home"))

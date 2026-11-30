@@ -100,9 +100,9 @@ export const shortenPath = (path: string, cwd: string): string =>
   path === cwd ? "." : path.startsWith(`${cwd}/`) ? `./${path.slice(cwd.length + 1)}` : path
 
 export type Window =
-  | { readonly _tag: "Unknown" }
+  | { readonly kind: "Unknown" }
   | {
-    readonly _tag: "Known"
+    readonly kind: "Known"
     readonly size: number
     readonly used: number
     readonly free: number
@@ -110,7 +110,7 @@ export type Window =
     readonly conversation: number
   }
 
-export type KnownWindow = Extract<Window, { readonly _tag: "Known" }>
+export type KnownWindow = Extract<Window, { readonly kind: "Known" }>
 
 /**
  * Window use. Pi's estimate starts from the last reply's measured usage, which
@@ -123,10 +123,10 @@ export const windowOf = (
   prefixTokens: number,
   hasMeasuredUsage: boolean
 ): Window => {
-  if (usage === undefined || usage.tokens === null || usage.contextWindow <= 0) return { _tag: "Unknown" }
+  if (usage === undefined || usage.tokens === null || usage.contextWindow <= 0) return { kind: "Unknown" }
   const used = hasMeasuredUsage ? usage.tokens : prefixTokens + usage.tokens
   return {
-    _tag: "Known",
+    kind: "Known",
     size: usage.contextWindow,
     used,
     free: Math.max(0, usage.contextWindow - used),
@@ -180,8 +180,8 @@ export const buildReport = (inputs: ReportInputs): Report => {
     toolsTokens,
     activeTools: inputs.activeTools.length,
     contextFiles: inputs.contextFiles.map((file) => shortenPath(file.path, inputs.cwd)),
-    extensions: [...extensions].sort(byName),
-    skills: skillRefs(inputs.commands).map((skill) => skill.name).sort(byName),
+    extensions: [...extensions].toSorted(byName),
+    skills: skillRefs(inputs.commands).map((skill) => skill.name).toSorted(byName),
     loadedSkills: loadedSkills(inputs.entries),
     session: sessionTotals(inputs.entries)
   }
@@ -226,12 +226,13 @@ export const usageBar = (window: KnownWindow, report: Report, width: number, sty
 const list = (items: ReadonlyArray<string>, render: (item: string) => string, style: Style): string =>
   items.length === 0 ? style.value("(none)") : items.map(render).join(style.label(", "))
 
+const n = (value: number) => value.toLocaleString("en-US")
+
 /** The report as lines. `barWidth` adds the usage bar and its legend. */
 export const reportLines = (report: Report, style: Style, barWidth: number | undefined): ReadonlyArray<string> => {
-  const n = (value: number) => value.toLocaleString("en-US")
   const lines: Array<string> = []
   const { window } = report
-  if (window._tag === "Unknown") {
+  if (window.kind === "Unknown") {
     lines.push(style.label("Window: ") + style.faint("(unknown)"))
   } else {
     lines.push(

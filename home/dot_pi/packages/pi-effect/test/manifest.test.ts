@@ -1,25 +1,46 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent"
 import { assert, describe, it } from "@effect/vitest"
-import { defineExtension, defineSpec, type Started } from "../src/manifest.ts"
+import {
+  defineSpec,
+  type EventHandler,
+  type EventMap,
+  type EventName,
+  type Host,
+  type Notifies,
+  register,
+  type Started
+} from "../src/manifest.ts"
 
-type Handler = (event: unknown, ctx: ExtensionContext) => Promise<unknown>
+/** The context events carry in these tests: only what a failed load reports through. */
+const ctx: Notifies = { ui: { notify: () => {} } }
 
-const fakePi = () => {
-  const handlers = new Map<string, Array<Handler>>()
-  const api = {
-    on: (name: string, handler: Handler) => handlers.set(name, [...(handlers.get(name) ?? []), handler]),
+/** Events to emit, each keyed by its name so its payload type is that event's. */
+type Emitted = { readonly [K in EventName]?: EventMap[K]["event"] }
+
+/**
+ * A Host that records each handler with its event name; `emit` calls, in
+ * registration order, those whose event it was given, as Pi does.
+ */
+const fakeHost = () => {
+  const calls: Array<(emitted: Emitted) => Promise<void>> = []
+  const host: Host<Notifies> = {
+    on: <K extends EventName>(name: K, handler: EventHandler<K, Notifies>) => {
+      calls.push(async (emitted) => {
+        const event = emitted[name]
+        if (event !== undefined) await handler(event, ctx)
+      })
+    },
     registerCommand: () => {},
     registerTool: () => {}
   }
-  const emit = async (name: string) => {
-    for (const handler of handlers.get(name) ?? []) await handler({ type: name }, ctx)
+  const emit = async (emitted: Emitted) => {
+    for (const call of calls) await call(emitted)
   }
-  // SAFETY: defineExtension calls only on, registerCommand and registerTool, which the fake implements.
-  return { pi: api as unknown as ExtensionAPI, emit }
+  return { host, emit }
 }
 
-// SAFETY: the fake program below never reads the context.
-const ctx = { ui: { notify: () => {} } } as unknown as ExtensionContext
+const sessionStart: EventMap["session_start"]["event"] = { type: "session_start", reason: "startup" }
+const sessionShutdown: EventMap["session_shutdown"]["event"] = { type: "session_shutdown", reason: "quit" }
+const agentEnd: EventMap["agent_end"]["event"] = { type: "agent_end", messages: [] }
 
 const spec = defineSpec({
   name: "fixture",
@@ -30,24 +51,24 @@ const spec = defineSpec({
 
 const recordingProgram = (log: Array<string>) => () => {
   log.push("load")
-  const started: Started<typeof spec> = {
+  const started: Started<typeof spec, Notifies> = {
     event: async (name) => void log.push(name),
     command: async () => {},
     tool: async () => ({ content: [], details: undefined }),
     dispose: async () => void log.push("dispose")
   }
-  return Promise.resolve({ default: { start: () => started } })
+  return Promise.resolve(started)
 }
 
 const nextMacrotask = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 
-describe("defineExtension", () => {
+describe("register", () => {
   it("returns from a detached session_start before loading the program", async () => {
     const log: Array<string> = []
-    const { pi, emit } = fakePi()
-    defineExtension(spec, recordingProgram(log))(pi)
+    const { host, emit } = fakeHost()
+    register(spec, host, recordingProgram(log))
 
-    await emit("session_start")
+    await emit({ session_start: sessionStart })
     assert.deepStrictEqual(log, [])
 
     await nextMacrotask()
@@ -57,31 +78,32 @@ describe("defineExtension", () => {
 
   it("loads the program on an awaited event and awaits its handler", async () => {
     const log: Array<string> = []
-    const { pi, emit } = fakePi()
-    defineExtension(spec, recordingProgram(log))(pi)
+    const { host, emit } = fakeHost()
+    register(spec, host, recordingProgram(log))
 
-    await emit("agent_end")
+    await emit({ agent_end: agentEnd })
     assert.deepStrictEqual(log, ["load", "agent_end"])
   })
 
   it("drops a detached event queued before session_shutdown, and loads nothing", async () => {
     const log: Array<string> = []
-    const { pi, emit } = fakePi()
-    defineExtension(spec, recordingProgram(log))(pi)
+    const { host, emit } = fakeHost()
+    register(spec, host, recordingProgram(log))
 
-    await emit("session_start")
-    await emit("session_shutdown")
+    await emit({ session_start: sessionStart })
+    await emit({ session_shutdown: sessionShutdown })
     await nextMacrotask()
     assert.deepStrictEqual(log, [])
   })
 
   it("rejects detaching an event whose result Pi uses", () => {
-    defineSpec({
+    const invalid = defineSpec({
       name: "invalid",
       // @ts-expect-error tool_result returns a ToolResultEventResult, so Pi must await it.
       events: { tool_result: "detached" },
       commands: {},
       tools: {}
     })
+    assert.strictEqual(invalid.name, "invalid") // the type error above is the real check
   })
 })

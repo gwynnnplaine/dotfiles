@@ -4,9 +4,10 @@
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit --fast",
+    "lint": "oxlint --type-aware --deny-warnings",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm test"
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "catalog:",
@@ -14,7 +15,8 @@
     "@earendil-works/pi-tui": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
-    "typescript": "catalog:",
+    "oxlint": "catalog:",
+    "tsrs": "catalog:",
     "vitest": "catalog:"
   }
 }
