@@ -32,4 +32,15 @@
     exact = true
     stripComponents = 2
     include = ["*/ttf/*.ttf"]
-    exclude = ["*/ttf/*Condensed*"]
+    exclude = ["*/ttf/*Condensed*", "*/woff2/**"]
+
+# OpenMono Kinky, normal width only: OpenMono with eleven alternate letters
+# (slashed zero, cursive k, tailed f, ...), family "OpenMono Kinky". It has no
+# Nerd icons, so Rex falls back to OpenMono Nerd for those.
+["Library/Fonts/OpenMonoKinky"]
+    type = "archive"
+    url = "https://github.com/anomalyco/openmono/releases/download/v1.001/OpenMonoKinky-1.001.zip"
+    exact = true
+    stripComponents = 2
+    include = ["*/ttf/*.ttf"]
+    exclude = ["*/ttf/*Condensed*", "*/woff2/**"]
