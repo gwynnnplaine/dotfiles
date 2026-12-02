@@ -49,7 +49,7 @@ export class RexFailed extends Data.TaggedError("RexFailed")<{
 
 export class NotInRex extends Data.TaggedError("NotInRex")<{}> {
   override get message() {
-    return "rex open: this Pi does not run in a Rex terminal (REX_SESSION and REX_BLOCK are unset), so there is no session to open a tab in. Start Pi from a Rex terminal."
+    return "rex open: this Pi does not run in a Rex terminal (REX_BLOCK is unset), so there is no session to open a tab in. Start Pi from a Rex terminal."
   }
 }
 
@@ -125,12 +125,17 @@ export interface TerminalEnv {
   readonly shell: string
 }
 
+/**
+ * Pi is in Rex when REX_BLOCK is set. Current Rex sets only REX_BLOCK; the CLI
+ * takes a block id wherever a session goes and uses the session holding it,
+ * so the block stands in for REX_SESSION when that is unset.
+ */
 export const envFrom = (env: NodeJS.ProcessEnv): TerminalEnv => {
-  const session = env["REX_SESSION"]
   const block = env["REX_BLOCK"]
-  const here = session !== undefined && session !== "" && block !== undefined && block !== ""
-    ? { session, block }
-    : undefined
+  const session = env["REX_SESSION"]
+  const here = block === undefined || block === ""
+    ? undefined
+    : { session: session === undefined || session === "" ? block : session, block }
   return { here, shell: env["SHELL"] || "/bin/zsh" }
 }
 

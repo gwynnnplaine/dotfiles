@@ -124,8 +124,18 @@ describe("Terminals", () => {
 })
 
 describe("envFrom", () => {
-  it("treats empty Rex variables as unset", () => {
-    assert.isUndefined(envFrom({ REX_SESSION: "", REX_BLOCK: "block:b" }).here)
+  it("is in Rex with REX_BLOCK alone, the block standing in for the session", () => {
+    assert.deepStrictEqual(envFrom({ REX_BLOCK: "block:b" }).here, { session: "block:b", block: "block:b" })
+    assert.deepStrictEqual(envFrom({ REX_SESSION: "", REX_BLOCK: "block:b" }).here, { session: "block:b", block: "block:b" })
+    assert.deepStrictEqual(envFrom({ REX_SESSION: "session:s", REX_BLOCK: "block:b" }).here, {
+      session: "session:s",
+      block: "block:b"
+    })
+  })
+
+  it("is outside Rex without REX_BLOCK", () => {
+    assert.isUndefined(envFrom({ REX_SESSION: "session:s" }).here)
+    assert.isUndefined(envFrom({ REX_BLOCK: "" }).here)
     assert.strictEqual(envFrom({}).shell, "/bin/zsh")
   })
 })

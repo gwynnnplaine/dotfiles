@@ -35,8 +35,9 @@ export type Request =
   | { readonly kind: "Send"; readonly target: string; readonly inputs: readonly [Input, ...Array<Input>] }
   | { readonly kind: "Close"; readonly target: string }
 
-/** Where Pi runs, from the REX_SESSION and REX_BLOCK its Rex terminal sets. */
+/** Where Pi runs, from the REX_BLOCK (and REX_SESSION, if set) its Rex terminal sets. */
 export interface Here {
+  /** A session id, or Pi's block id, which the CLI resolves to the session holding it. */
   readonly session: string
   readonly block: string
 }
