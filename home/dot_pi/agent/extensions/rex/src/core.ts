@@ -10,7 +10,7 @@ import * as Schema from "effect/Schema"
 import type { RexParams } from "./spec.ts"
 
 export type Action = RexParams["action"]
-export type Placement = "tab" | "right" | "below"
+export type Placement = NonNullable<RexParams["placement"]>
 
 /** What the new terminal runs. */
 export type Program =
@@ -118,20 +118,80 @@ export const parseRequest = (params: RexParams, cwd: string): Result.Result<Requ
   }
 }
 
-/** `rex run` argv for `open`. A command runs in `shell` and the terminal stays open after it exits. */
+export type OpenRequest = Extract<Request, { kind: "Open" }>
+
+/** The terminal flavor `rex run` starts; a float names it in its layout. */
+const SHELL_FLAVOR = "com.superlogical.terminal.shell"
+
+/** A float's [x, y, w, h] as fractions of its window, the size of the ctrl+- scratch terminal. */
+const FLOAT_BOUNDS = [0.1, 0.1, 0.8, 0.8] as const
+
+/**
+ * argv for `open`. A command runs in `shell` and the terminal stays open after
+ * it exits. Tabs and splits use `rex run`; a float, which `rex run` cannot
+ * make, calls `session.new_layer` over `window` (Pi's, from `windowOf`), or
+ * over the active window when that is undefined. Both print JSON with
+ * `block_ids`, which `openedBlock` reads.
+ */
 export const openArgs = (
-  request: Extract<Request, { kind: "Open" }>,
+  request: OpenRequest,
   here: Here,
-  shell: string
+  shell: string,
+  window: string | undefined
 ): ReadonlyArray<string> => {
-  const where = request.placement === "tab"
-    ? ["-s", here.session]
-    : ["--split", request.placement, "-b", here.block]
-  const program = request.program.kind === "Shell"
-    ? ["--", shell]
-    : ["--interactive", "--keep-open", "--", shell, "-c", request.program.command]
-  return ["run", "--json", `--focus=${request.focus}`, "--label", request.label, "-c", request.cwd, ...where, ...program]
+  const { program } = request
+  switch (request.placement) {
+    case "float": {
+      const options = program.kind === "Shell"
+        ? { cwd: request.cwd, command: [shell] }
+        : {
+          cwd: request.cwd,
+          command: [shell, "-c", program.command],
+          interactive: true,
+          exit: { on_completion: false }
+        }
+      const call = {
+        ...(window === undefined ? {} : { window_id: window }),
+        bounds: FLOAT_BOUNDS,
+        focus: request.focus,
+        layout: { block: { flavor: SHELL_FLAVOR, label: request.label, options } }
+      }
+      return ["api", "call", "-s", here.session, "session.new_layer", JSON.stringify(call)]
+    }
+    case "tab":
+    case "right":
+    case "below": {
+      const where = request.placement === "tab"
+        ? ["-s", here.session]
+        : ["--split", request.placement, "-b", here.block]
+      const run = program.kind === "Shell"
+        ? ["--", shell]
+        : ["--interactive", "--keep-open", "--", shell, "-c", program.command]
+      return ["run", "--json", `--focus=${request.focus}`, "--label", request.label, "-c", request.cwd, ...where, ...run]
+    }
+    default:
+      return absurd(request.placement)
+  }
 }
+
+/** `rex api call` argv for the session view `windowOf` reads. */
+export const viewArgs = (here: Here): ReadonlyArray<string> => ["api", "call", "-s", here.session, "session.view"]
+
+const SessionView = Schema.fromJsonString(Schema.Struct({
+  windows: Schema.Array(Schema.Struct({
+    window_id: Schema.String,
+    layers: Schema.Array(Schema.Struct({ blocks: Schema.Array(Schema.Struct({ block_id: Schema.String })) }))
+  }))
+}))
+const decodeSessionView = Schema.decodeUnknownResult(SessionView)
+
+/** The window holding `block` in a `session.view` result, or undefined when none does or it does not decode. */
+export const windowOf = (stdout: string, block: string): string | undefined =>
+  Result.match(decodeSessionView(stdout), {
+    onFailure: () => undefined,
+    onSuccess: (view) =>
+      view.windows.find((w) => w.layers.some((layer) => layer.blocks.some((b) => b.block_id === block)))?.window_id
+  })
 
 /**
  * `rex capture` argv. `block` must be a resolved, non-empty block id: the CLI
@@ -150,7 +210,7 @@ const RunOutput = Schema.fromJsonString(Schema.Struct({
 }))
 const decodeRunOutput = Schema.decodeUnknownResult(RunOutput)
 
-/** The block id `rex run --json` printed, or undefined when its output has none. */
+/** The block id `rex run --json` or `session.new_layer` printed, or undefined when its output has none. */
 export const openedBlock = (stdout: string): string | undefined =>
   Result.match(decodeRunOutput(stdout), { onFailure: () => undefined, onSuccess: (out) => out.block_ids[0] })
 

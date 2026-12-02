@@ -20,7 +20,9 @@ import {
   parseRequest,
   type Registry,
   type Request,
-  sendArgs
+  sendArgs,
+  viewArgs,
+  windowOf
 } from "./core.ts"
 import { spec } from "./spec.ts"
 
@@ -162,12 +164,20 @@ export class Terminals extends Context.Service<Terminals, {
             if (env.here === undefined) return yield* new NotInRex()
             const taken = findOpened(yield* Ref.get(registry), request.label)
             if (taken !== undefined) return yield* new LabelTaken({ label: request.label, block: taken.block })
-            const stdout = yield* cli.run(openArgs(request, env.here, env.shell))
+            // A float lands over Pi's window, not whichever one the user is viewing.
+            const window = request.placement === "float"
+              ? windowOf(yield* cli.run(viewArgs(env.here)), env.here.block)
+              : undefined
+            const stdout = yield* cli.run(openArgs(request, env.here, env.shell, window))
             const block = openedBlock(stdout)
             if (block === undefined) return yield* new OpenUncertain({ label: request.label, stdout })
             const entry: Opened = { block, label: request.label }
             yield* Ref.update(registry, (r) => new Map([...r, [block, entry]]))
-            const kind = request.placement === "tab" ? "tab" : `pane (${request.placement})`
+            const kind = request.placement === "tab"
+              ? "tab"
+              : request.placement === "float"
+              ? "floating pane"
+              : `pane (${request.placement})`
             const view = request.focus ? "focused" : "in the background"
             return reply(
               `Opened ${kind} "${request.label}" (${block}) in ${request.cwd}, ${view}. Pass block "${request.label}" to read, send or close.`,

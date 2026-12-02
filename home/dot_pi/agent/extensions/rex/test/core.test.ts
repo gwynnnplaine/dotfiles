@@ -10,7 +10,8 @@ import {
   openedBlock,
   parseRequest,
   type Request,
-  sendArgs
+  sendArgs,
+  windowOf
 } from "../src/core.ts"
 import type { RexParams } from "../src/spec.ts"
 
@@ -81,7 +82,7 @@ describe("argv", () => {
   it("opens a tab in Pi's session, a split beside Pi's block", () => {
     const open = parsed({ action: "open", command: "pnpm dev", label: "dev" })
     if (open.kind !== "Open") throw new Error("not open")
-    assert.deepStrictEqual(openArgs(open, here, "/bin/zsh"), [
+    assert.deepStrictEqual(openArgs(open, here, "/bin/zsh", undefined), [
       "run",
       "--json",
       "--focus=false",
@@ -98,12 +99,40 @@ describe("argv", () => {
       "-c",
       "pnpm dev"
     ])
-    assert.includeMembers([...openArgs({ ...open, placement: "below" }, here, "/bin/zsh")], [
+    assert.includeMembers([...openArgs({ ...open, placement: "below" }, here, "/bin/zsh", undefined)], [
       "--split",
       "below",
       "-b",
       "block:pi"
     ])
+  })
+
+  it("floats over the given window through session.new_layer, keeping a command's terminal open", () => {
+    const open = parsed({ action: "open", command: "htop", label: "top", placement: "float" })
+    if (open.kind !== "Open") throw new Error("not open")
+    const args = openArgs(open, here, "/bin/zsh", "window:pi")
+    assert.deepStrictEqual(args.slice(0, 5), ["api", "call", "-s", "session:s", "session.new_layer"])
+    assert.deepStrictEqual(JSON.parse(args[5] ?? ""), {
+      window_id: "window:pi",
+      bounds: [0.1, 0.1, 0.8, 0.8],
+      focus: false,
+      layout: {
+        block: {
+          flavor: "com.superlogical.terminal.shell",
+          label: "top",
+          options: {
+            cwd: "/repo",
+            command: ["/bin/zsh", "-c", "htop"],
+            interactive: true,
+            exit: { on_completion: false }
+          }
+        }
+      }
+    })
+    // Without a window, the server picks the active one.
+    const shell = parsed({ action: "open", placement: "float" })
+    if (shell.kind !== "Open") throw new Error("not open")
+    assert.notProperty(JSON.parse(openArgs(shell, here, "/bin/zsh", undefined)[5] ?? ""), "window_id")
   })
 
   it("never lets text read as a flag", () => {
@@ -130,6 +159,31 @@ describe("openedBlock", () => {
   it("is undefined for output without one", () => {
     assert.isUndefined(openedBlock(`{"block_ids":[]}`))
     assert.isUndefined(openedBlock("not json"))
+  })
+})
+
+describe("windowOf", () => {
+  const view = JSON.stringify({
+    active_window_id: "window:user",
+    windows: [
+      { window_id: "window:user", layers: [{ kind: "tiled", blocks: [{ block_id: "block:user" }] }] },
+      {
+        window_id: "window:pi",
+        layers: [
+          { kind: "tiled", blocks: [{ block_id: "block:other" }] },
+          { kind: "floating", blocks: [{ block_id: "block:pi" }] }
+        ]
+      }
+    ]
+  })
+
+  it("finds the window holding a block, in any layer", () => {
+    assert.strictEqual(windowOf(view, "block:pi"), "window:pi")
+  })
+
+  it("is undefined for a block in no window, or output that does not decode", () => {
+    assert.isUndefined(windowOf(view, "block:gone"))
+    assert.isUndefined(windowOf("not json", "block:pi"))
   })
 })
 

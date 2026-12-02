@@ -19,6 +19,10 @@ const fakeCli = (calls: Ref.Ref<ReadonlyArray<ReadonlyArray<string>>>, missing: 
         switch (command) {
           case "run":
             return `{"window_id":"window:w","block_ids":["block:new"],"revision":1}`
+          case "api":
+            return args[4] === "session.view"
+              ? `{"windows":[{"window_id":"window:pi","layers":[{"blocks":[{"block_id":"block:pi"}]}]}]}`
+              : `{"layer_id":"layer:l","block_ids":["block:float"],"revision":1}`
           case "capture":
             return "one\ntwo\nthree\n"
           case "block":
@@ -82,6 +86,18 @@ describe("Terminals", () => {
       const screen = yield* run({ kind: "Read", target: "block:user", lines: 2 })
       assert.deepStrictEqual(screen.content, [{ type: "text", text: "[1 earlier lines omitted]\ntwo\nthree" }])
       assert.instanceOf(failure(yield* Effect.exit(run({ kind: "Read", target: "dev", lines: 2 }))), NotOpened)
+    }))
+
+  it.effect("floats over Pi's window, then tracks the float like any terminal", () =>
+    Effect.gen(function*() {
+      const { calls, run } = yield* setup()
+      const opened = yield* run({ ...open, placement: "float" })
+      assert.deepStrictEqual(opened.details, { block: "block:float", label: "dev", placement: "float" })
+      yield* run({ kind: "Close", target: "dev" })
+      const all = yield* Ref.get(calls)
+      assert.deepStrictEqual(all[0], ["api", "call", "-s", "session:s", "session.view"])
+      assert.include(all[1]?.[5] ?? "", `"window_id":"window:pi"`)
+      assert.deepStrictEqual(all[2], ["block", "close", "block:float"])
     }))
 
   it.effect("rejects a second terminal with a taken label", () =>

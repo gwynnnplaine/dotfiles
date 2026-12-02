@@ -11,7 +11,7 @@ export const MAX_LINES = 2000
 export const REX_PARAMS = obj({
   action: oneOf(["open", "read", "send", "close"], {
     description:
-      "open: start a terminal in a new Rex tab (or a pane beside this one). read: print a terminal's screen. send: type text and/or press keys in it. close: close it."
+      "open: start a terminal in a new Rex tab, a pane beside this one, or a floating pane over this tab. read: print a terminal's screen. send: type text and/or press keys in it. close: close it."
   }),
   command: opt(str({
     minLength: 1,
@@ -23,8 +23,9 @@ export const REX_PARAMS = obj({
     maxLength: 60,
     description: "open: the tab or pane name, unique among the terminals you opened; later calls can pass it as `block`."
   })),
-  placement: opt(oneOf(["tab", "right", "below"], {
-    description: "open: a new tab (default), or a pane split to the right of or below this one."
+  placement: opt(oneOf(["tab", "right", "below", "float"], {
+    description:
+      "open: a new tab (default), a pane split to the right of or below this one, or a floating pane over this tab (like the user's ctrl+- scratch terminal) for a short-lived look the user should not lose their layout to."
   })),
   focus: opt(bool({ description: "open: switch the user's view to the new terminal. Default false." })),
   block: opt(str({
@@ -55,9 +56,9 @@ export const spec = defineSpec({
     rex: {
       label: "Rex",
       description:
-        "Run work the user should see in Rex, the terminal Pi runs in: open a terminal in a new tab or a pane beside this one, read its screen, type into it, close it. Use it for long-running or interactive programs (dev servers, watchers, REPLs, another agent); use bash for commands whose output you only need once.",
+        "Run work the user should see in Rex, the terminal Pi runs in: open a terminal in a new tab, a pane beside this one, or a floating pane over this tab, read its screen, type into it, close it. Use it for long-running or interactive programs (dev servers, watchers, REPLs, another agent); use bash for commands whose output you only need once.",
       promptSnippet:
-        "Open, read, type into and close Rex tabs or panes for long-running or interactive programs the user should see.",
+        "Open, read, type into and close Rex tabs, panes or floating panes for long-running or interactive programs the user should see.",
       parameters: REX_PARAMS
     }
   }
