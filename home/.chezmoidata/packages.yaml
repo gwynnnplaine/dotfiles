@@ -48,7 +48,6 @@ brew:
   casks:
     - "alt-tab"
     - "font-iosevka-nerd-font"
-    - "font-maple-mono"
     - "font-geist-mono"
     - "font-monaspace"
     - "session-manager-plugin"

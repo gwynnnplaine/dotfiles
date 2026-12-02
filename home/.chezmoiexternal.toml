@@ -11,3 +11,25 @@
     stripComponents = 3
     include = ["*/skills/bro/**"]
     refreshPeriod = "168h"
+
+# OpenMono Nerd (https://github.com/anomalyco/openmono): the terminal font,
+# family "OpenMono Nerd". Not in Homebrew yet, so the release's ttf files go
+# into ~/Library/Fonts/OpenMonoNerd. Pinned: bump the version in the URL to
+# update.
+["Library/Fonts/OpenMonoNerd"]
+    type = "archive"
+    url = "https://github.com/anomalyco/openmono/releases/download/v1.001/OpenMonoNerd-1.001.zip"
+    exact = true
+    stripComponents = 2
+    include = ["*/ttf/*.ttf"]
+
+# OpenMono itself, normal width only (9 weights, upright and italic): the
+# terminal font at weight 500 (Medium), which OpenMono Nerd lacks. OpenMono
+# Nerd stays as its fallback for the icons.
+["Library/Fonts/OpenMono"]
+    type = "archive"
+    url = "https://github.com/anomalyco/openmono/releases/download/v1.001/OpenMono-1.001.zip"
+    exact = true
+    stripComponents = 2
+    include = ["*/ttf/*.ttf"]
+    exclude = ["*/ttf/*Condensed*"]
