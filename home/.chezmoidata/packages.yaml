@@ -57,7 +57,7 @@ brew:
     - "orbstack"
     - "helium-browser"
     - "slack"
-    - "raycast"
+    - "tinycast"
     - "telegram"
     - "obsidian"
     - "shottr"
