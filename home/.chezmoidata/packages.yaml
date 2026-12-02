@@ -44,6 +44,7 @@ brew:
     - "freetds"
     - "gmp"
     - "readline"
+    - "tfenv"
   casks:
     - "alt-tab"
     - "font-iosevka-nerd-font"
