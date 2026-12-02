@@ -127,11 +127,16 @@ rex.action({
 			return
 		end
 
-		-- The app keeps its own active tab, and ignores session.select within
-		-- the session it shows, so client.tab.goto moves it (1-based, tab order).
-		for i, w in ipairs(windows()) do
+		-- The app keeps its own active tab and ignores the server's active
+		-- window (new_window's focus, session.focus_window). Its session.select
+		-- with a window_id shows that tab, even one created a moment ago.
+		local function show(window_id)
+			rex.client.queue("session.select", { session_id = ctx.session_id, window_id = window_id })
+		end
+
+		for _, w in ipairs(windows()) do
 			if w.label == branch then
-				rex.client.queue("client.tab.goto", { index = i })
+				show(w.id)
 				return
 			end
 		end
@@ -157,17 +162,7 @@ rex.action({
 			rex.log("warn", "worktree_open: " .. tostring(create_err))
 			return
 		end
-		-- The app learns of the new window from a session update that can arrive
-		-- after a queued action runs; a goto sent first lands on the old last
-		-- tab. So wait for the update, then go to the window by its position.
-		rex.sleep(0.3)
-		local index = -1
-		for i, w in ipairs(windows()) do
-			if w.id == created.window_id then
-				index = i
-			end
-		end
-		rex.client.queue("client.tab.goto", { index = index })
+		show(created.window_id)
 	end,
 })
 
