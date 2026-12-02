@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect"
 import { absurd } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
-import { enableGroup, historyOf, selectTools } from "./core.ts"
+import { enableGroup, enableTriggered, historyOf, selectTools } from "./core.ts"
 import { GITHUB, type Group, GROUPS, RECALL, REX, UI } from "./groups.ts"
 import { spec } from "./spec.ts"
 
@@ -46,6 +46,14 @@ export class FirstRun extends Context.Service<FirstRun, {
   )
 }
 
+/** Enables the groups a user prompt triggers (see enableTriggered); Pi applies it to the run starting now. */
+const trigger = (prompt: string) =>
+  Effect.gen(function*() {
+    const pi = yield* PiApi
+    const tools = enableTriggered(GROUPS, prompt, yield* installedTools, pi.getActiveTools())
+    if (tools !== undefined) pi.setActiveTools([...tools])
+  })
+
 const enable = (group: Group) => () =>
   Effect.gen(function*() {
     const pi = yield* PiApi
@@ -70,7 +78,12 @@ const enable = (group: Group) => () =>
 
 export default defineProgram(spec, FirstRun.layer, {
   events: {
-    before_agent_start: () => FirstRun.use((firstRun) => firstRun.select),
+    // Select first: on a fresh branch it would put a just-triggered group back behind its loader.
+    before_agent_start: (event) =>
+      Effect.gen(function*() {
+        yield* FirstRun.use((firstRun) => firstRun.select)
+        if (event.messageType === "user") yield* trigger(event.prompt)
+      }),
     session_tree: select
   },
   commands: {},

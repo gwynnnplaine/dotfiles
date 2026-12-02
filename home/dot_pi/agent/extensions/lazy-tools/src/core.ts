@@ -79,3 +79,25 @@ export const enableGroup = (group: Group, installed: ReadonlySet<string>, active
   if (missing.length > 0) return { kind: "Missing", missing }
   return { kind: "Enabled", active: [...new Set([...active.filter((name) => name !== group.loader), ...group.tools])] }
 }
+
+/**
+ * The active tool list once every group whose trigger matches `prompt` is
+ * enabled, or undefined when none matches or all of those are already
+ * enabled, so an unchanged list is never set again. A group with a tool not
+ * installed stays behind its loader, whose call reports what is missing.
+ */
+export const enableTriggered = (
+  groups: ReadonlyArray<Group>,
+  prompt: string,
+  installed: ReadonlySet<string>,
+  active: ReadonlyArray<string>
+): ReadonlyArray<string> | undefined => {
+  let next = active
+  for (const group of groups) {
+    if (group.trigger?.test(prompt) !== true) continue
+    const result = enableGroup(group, installed, next)
+    if (result.kind === "Enabled") next = result.active
+  }
+  const before = new Set(active)
+  return next.length === before.size && next.every((name) => before.has(name)) ? undefined : next
+}

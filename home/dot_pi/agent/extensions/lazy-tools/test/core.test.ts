@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { declaredTools, enableGroup, selectTools } from "../src/core.ts"
-import type { Group } from "../src/groups.ts"
+import { declaredTools, enableGroup, enableTriggered, selectTools } from "../src/core.ts"
+import { type Group, REX } from "../src/groups.ts"
 import { systemMessage, userMessage } from "@vh/pi-effect/testing"
 
 const A: Group = { loader: "a_enable", tools: ["a1", "a2"], label: "a", when: "" }
@@ -50,6 +50,41 @@ describe("enableGroup", () => {
 
   it("reports tools that are not installed", () => {
     assert.deepStrictEqual(enableGroup(A, new Set(["a1"]), ["a_enable"]), { kind: "Missing", missing: ["a2"] })
+  })
+})
+
+describe("enableTriggered", () => {
+  const T: Group = { ...B, trigger: /\bbee\b/i }
+
+  it("enables a group whose trigger the prompt matches", () => {
+    assert.deepStrictEqual(enableTriggered([A, T], "ask the Bee", installed, ["read", "a_enable", "b_enable"]), [
+      "read",
+      "a_enable",
+      "b1"
+    ])
+  })
+
+  it("changes nothing when no trigger matches, or the group is already enabled", () => {
+    assert.isUndefined(enableTriggered([A, T], "beehive", installed, ["read", "a_enable", "b_enable"]))
+    assert.isUndefined(enableTriggered([A, T], "bee", installed, ["read", "a_enable", "b1"]))
+  })
+
+  it("leaves a group with a missing tool behind its loader", () => {
+    assert.isUndefined(enableTriggered([T], "bee", new Set(["read"]), ["read", "b_enable"]))
+  })
+})
+
+describe("REX trigger", () => {
+  const cases = [
+    ["open a rex tab for the dev server", true],
+    ["Rex: split this pane", true],
+    ["/skill:rex", true],
+    ["rexx and prefix", false],
+    ["the REX_SESSION variable", false]
+  ] as const
+
+  it.each(cases)("%s", (prompt, expected) => {
+    assert.strictEqual(REX.trigger.test(prompt), expected)
   })
 })
 

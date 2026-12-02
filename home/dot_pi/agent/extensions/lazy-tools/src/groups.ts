@@ -4,6 +4,11 @@ export interface Group {
   readonly tools: ReadonlyArray<string>
   readonly label: string
   readonly when: string
+  /**
+   * A prompt this matches enables the group before its run, as if the model
+   * had called the loader. Leave it out to enable only through the loader.
+   */
+  readonly trigger?: RegExp
 }
 
 export const UI = {
@@ -46,7 +51,9 @@ export const REX = {
   tools: ["rex"],
   label: "Rex tabs and panes",
   when:
-    "Call rex_enable first to run something the user should see in its own Rex tab or pane (a dev server, a watcher, a REPL, another agent), then read its screen, type into it, or close it."
+    "Call rex_enable first to run something the user should see in its own Rex tab, pane or floating pane (a dev server, a watcher, a REPL, another agent), then read its screen, type into it, or close it.",
+  // "rex" as a word: a prompt naming Rex, its CLI, or the rex skill (expanded into the prompt).
+  trigger: /\brex\b/i
 } as const satisfies Group
 
 export const GROUPS: ReadonlyArray<Group> = [UI, GITHUB, RECALL, REX]
