@@ -246,6 +246,15 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(jiti@2.7.0)(yaml@2.9.0))
 
+  agent/extensions/agreement-guard:
+    dependencies:
+      '@vh/pi-effect':
+        specifier: workspace:*
+        version: link:../../../packages/pi-effect
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7
+
   agent/extensions/context:
     dependencies:
       '@vh/pi-effect':

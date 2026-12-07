@@ -1,0 +1,13 @@
+{
+  "name": "@vh/agreement-guard",
+  "private": true,
+  "type": "module",
+  "description": "Sends back a final reply that opens by agreeing with the user; bin/ holds the same check as a Claude Code Stop hook.",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "dependencies": {
+    "@vh/pi-effect": "workspace:*",
+    "effect": "catalog:"
+  }
+}

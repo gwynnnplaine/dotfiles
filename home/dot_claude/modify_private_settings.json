@@ -12,4 +12,13 @@ printf '%s\n' "$current" | jq '
   | .autoCompactWindow = 250000
   | .theme = "custom:catppuccin-mocha"
   | del(.statusLine)
+  | .enabledPlugins["context7@claude-plugins-official"] = false
+  | .enabledPlugins["figma@claude-plugins-official"] = false
+  | .disableClaudeAiConnectors = true
+  # Stop hook: send back a final reply that opens by agreeing with the user.
+  # The check lives in the Pi extension so both harnesses share one detector.
+  | .hooks.Stop = (
+      ((.hooks.Stop // []) | map(select(any(.hooks[]?; .command | tostring | contains("agreement-guard")) | not)))
+      + [{"hooks": [{"type": "command", "command": "node \"$HOME/.pi/agent/extensions/agreement-guard/bin/claude-stop-hook.ts\"", "timeout": 5}]}]
+    )
 '
