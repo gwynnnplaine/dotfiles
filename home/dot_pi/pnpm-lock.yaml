@@ -318,18 +318,6 @@ importers:
         specifier: 'catalog:'
         version: 4.1.7
 
-  agent/extensions/rex:
-    dependencies:
-      '@earendil-works/pi-schema':
-        specifier: 'catalog:'
-        version: 1.7.0
-      '@vh/pi-effect':
-        specifier: workspace:*
-        version: link:../../../packages/pi-effect
-      effect:
-        specifier: 'catalog:'
-        version: 4.1.7
-
   agent/extensions/session-title:
     dependencies:
       '@vh/pi-effect':
