@@ -12,7 +12,7 @@
       "npm:@ff-labs/pi-fff"
       "npm:@plannotator/pi-extension"
       "npm:@gwynnnplaine/pi-github"
-      "git:github.com/gwynnnplaine/pi-rex@v0.2.1"
+      "git:github.com/gwynnnplaine/pi-rex"
       "npm:@injaneity/pi-computer-use"
       "npm:@ogulcancelik/pi-anthropic-image-cap"
       "npm:@ogulcancelik/pi-session-recall") $s -}}
