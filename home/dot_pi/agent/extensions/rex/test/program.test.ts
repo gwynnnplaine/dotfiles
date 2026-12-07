@@ -5,7 +5,7 @@ import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Ref from "effect/Ref"
 import type { Request } from "../src/core.ts"
-import { envFrom, LabelTaken, NotInRex, NotOpened, RexCli, RexFailed, Terminals, type TerminalEnv } from "../src/program.ts"
+import { AmbiguousPane, envFrom, LabelTaken, NoSuchPane, NotInRex, OwnPane, RexCli, RexFailed, Terminals, type TerminalEnv } from "../src/program.ts"
 
 const env: TerminalEnv = { here: { session: "session:s", block: "block:pi" }, shell: "/bin/zsh" }
 
@@ -26,6 +26,15 @@ const fakeCli = (calls: Ref.Ref<ReadonlyArray<ReadonlyArray<string>>>, missing: 
           case "capture":
             return "one\ntwo\nthree\n"
           case "block":
+            if (args[1] === "ls") {
+              return JSON.stringify({
+                blocks: [
+                  { block_id: "block:pi", label: "shell", creator_name: "com.superlogical.terminal" },
+                  { block_id: "block:aaaa7460d8", label: "logs", creator_name: "com.superlogical.terminal" },
+                  { block_id: "block:bbbb7460d8", label: "logs2", creator_name: "com.superlogical.terminal" }
+                ]
+              })
+            }
             if (missing.has(args[2] ?? "")) {
               return yield* new RexFailed({ args, code: 3, stderr: "not found", killed: false })
             }
@@ -64,28 +73,52 @@ describe("Terminals", () => {
         ["block", "close", "block:new"]
       ])
       assert.deepStrictEqual(closed.content, [{ type: "text", text: `Closed "dev".` }])
-      // Closed terminals leave the registry.
-      assert.instanceOf(failure(yield* Effect.exit(run({ kind: "Close", target: "dev" }))), NotOpened)
+      // Closed terminals leave the registry, so the label no longer resolves.
+      assert.instanceOf(failure(yield* Effect.exit(run({ kind: "Close", target: "dev" }))), NoSuchPane)
     }))
 
-  it.effect("refuses send and close on a terminal it did not open, without calling rex", () =>
+  it.effect("refuses send, rename and close on Pi's own pane, by label or id", () =>
     Effect.gen(function*() {
       const { calls, run } = yield* setup()
       for (const request of [
-        { kind: "Send", target: "block:user", inputs: [{ kind: "Text", text: "rm -rf /" }], settle: undefined },
-        { kind: "Close", target: "block:user" }
+        { kind: "Send", target: "shell", inputs: [{ kind: "Text", text: "exit" }], settle: undefined },
+        { kind: "Rename", target: "block:pi", label: "x" },
+        { kind: "Close", target: "pi" }
       ] as const) {
-        assert.instanceOf(failure(yield* Effect.exit(run(request))), NotOpened)
+        assert.instanceOf(failure(yield* Effect.exit(run(request))), OwnPane)
       }
-      assert.deepStrictEqual(yield* Ref.get(calls), [])
+      assert.isFalse((yield* Ref.get(calls)).some((a) => a[0] === "send" || a[1] === "close" || a[1] === "rename"))
     }))
 
-  it.effect("reads any block id, but a label only of an opened terminal", () =>
+  it.effect("reaches a pane it did not open by label or id ending, as the rex CLI does", () =>
+    Effect.gen(function*() {
+      const { calls, run } = yield* setup()
+      yield* run({ kind: "Close", target: "logs" })
+      yield* run({ kind: "Close", target: "block:aaaa7460d8" })
+      yield* run({ kind: "Read", target: "a7460d8", lines: 1 })
+      const touched = (yield* Ref.get(calls)).filter((a) => a[0] !== "block" || a[1] !== "ls")
+      assert.deepStrictEqual(touched, [
+        ["block", "close", "block:aaaa7460d8"],
+        ["block", "close", "block:aaaa7460d8"],
+        ["capture", "-b", "block:aaaa7460d8", "--trim", "--unwrap"]
+      ])
+    }))
+
+  it.effect("names the session's panes when a target matches none, and asks for a full id when it matches several", () =>
     Effect.gen(function*() {
       const { run } = yield* setup()
-      const screen = yield* run({ kind: "Read", target: "block:user", lines: 2 })
-      assert.deepStrictEqual(screen.content, [{ type: "text", text: "[1 earlier lines omitted]\ntwo\nthree" }])
-      assert.instanceOf(failure(yield* Effect.exit(run({ kind: "Read", target: "dev", lines: 2 }))), NotOpened)
+      const none = failure(yield* Effect.exit(run({ kind: "Read", target: "nope", lines: 1 })))
+      assert.instanceOf(none, NoSuchPane)
+      assert.include(none.message, "logs block:aaaa7460d8")
+      assert.instanceOf(failure(yield* Effect.exit(run({ kind: "Close", target: "7460d8" }))), AmbiguousPane)
+    }))
+
+  it.effect("passes a full block id from another session through", () =>
+    Effect.gen(function*() {
+      const { calls, run } = yield* setup()
+      const id = "block:01a25266-f033-776a-a856-a16d7c7460d8"
+      yield* run({ kind: "Close", target: id })
+      assert.deepStrictEqual((yield* Ref.get(calls)).at(-1), ["block", "close", id])
     }))
 
   it.effect("floats over Pi's window, then tracks the float like any terminal", () =>

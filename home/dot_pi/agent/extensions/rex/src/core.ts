@@ -496,3 +496,28 @@ export const findOpened = (registry: Registry, target: string): Opened | undefin
   registry.get(target) ?? [...registry.values()].find((opened) => opened.label === target)
 
 export const isBlockId = (target: string): boolean => target.startsWith("block:")
+
+/** The shortest id ending `matchPane` accepts, so "1" or "a" cannot pick a pane by accident. */
+const MIN_SUFFIX = 4
+
+/** What a target names among a session's panes. */
+export type PaneMatch =
+  | { readonly kind: "Found"; readonly pane: Pane }
+  | { readonly kind: "None" }
+  | { readonly kind: "Ambiguous"; readonly panes: readonly [Pane, Pane, ...Array<Pane>] }
+
+/**
+ * The pane `target` names, as the rex CLI reads targets: a full id, an id
+ * ending (with or without "block:", at least 4 characters), or a label. An
+ * exact id wins over endings and labels.
+ */
+export const matchPane = (panes: ReadonlyArray<Pane>, target: string): PaneMatch => {
+  const bare = target.replace(/^block:/, "")
+  const exact = panes.find((p) => p.block === target || p.block === `block:${bare}`)
+  if (exact !== undefined) return { kind: "Found", pane: exact }
+  const hits = panes.filter((p) => p.label === target || (bare.length >= MIN_SUFFIX && p.block.endsWith(bare)))
+  const [first, second, ...rest] = hits
+  if (first === undefined) return { kind: "None" }
+  if (second === undefined) return { kind: "Found", pane: first }
+  return { kind: "Ambiguous", panes: [first, second, ...rest] }
+}

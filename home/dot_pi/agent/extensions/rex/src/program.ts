@@ -25,7 +25,9 @@ import {
   listArgs,
   openArgs,
   type Opened,
+  matchPane,
   openedBlock,
+  type Pane,
   panesOf,
   parseRequest,
   processOf,
@@ -104,17 +106,35 @@ export class PromptStalled extends Data.TaggedError("PromptStalled")<{
   }
 }
 
-export class NotOpened extends Data.TaggedError("NotOpened")<{
-  readonly action: "read" | "send" | "wait" | "status" | "rename" | "focus" | "close"
+type Targeted = "read" | "send" | "wait" | "status" | "rename" | "focus" | "close"
+
+const paneList = (panes: ReadonlyArray<Pane>): string =>
+  panes.length === 0 ? "none" : panes.map((p) => `${p.label || "(no label)"} ${p.block}`).join(", ")
+
+export class NoSuchPane extends Data.TaggedError("NoSuchPane")<{
+  readonly action: Targeted
   readonly target: string
-  readonly opened: ReadonlyArray<string>
+  readonly panes: ReadonlyArray<Pane>
 }> {
   override get message() {
-    const opened = this.opened.length === 0 ? "none" : this.opened.join(", ")
-    const hint = this.action === "read"
-      ? "Pass one of their labels, or a block id from `rex block ls`."
-      : `${this.action} reaches only terminals this session opened; open one first.`
-    return `rex ${this.action}: no terminal "${this.target}" among those this session opened (${opened}). ${hint}`
+    return `rex ${this.action}: no pane "${this.target}" in this session (panes: ${paneList(this.panes)}). Pass a label, a block id, or an id ending from \`list\`.`
+  }
+}
+
+export class AmbiguousPane extends Data.TaggedError("AmbiguousPane")<{
+  readonly action: Targeted
+  readonly target: string
+  readonly panes: ReadonlyArray<Pane>
+}> {
+  override get message() {
+    return `rex ${this.action}: "${this.target}" names ${this.panes.length} panes (${paneList(this.panes)}). Pass a full block id.`
+  }
+}
+
+/** Pi typing into, renaming or closing its own pane would cut off the session doing it. */
+export class OwnPane extends Data.TaggedError("OwnPane")<{ readonly action: "send" | "rename" | "close"; readonly block: string }> {
+  override get message() {
+    return `rex ${this.action}: ${this.block} is this Pi's own pane; ${this.action} reaches every pane but this one.`
   }
 }
 
@@ -164,7 +184,9 @@ export class RexCli extends Context.Service<RexCli, {
 export type TerminalError =
   | RexFailed
   | NotInRex
-  | NotOpened
+  | NoSuchPane
+  | AmbiguousPane
+  | OwnPane
   | LabelTaken
   | OpenUncertain
   | UnexpectedOutput
@@ -183,6 +205,9 @@ export const DEFAULT_TIMING: Timing = { pollMs: 1000, stallMs: 10_000 }
 
 /** Lines of screen a wait's reply ends with, so the model rarely needs a read after it. */
 const TAIL_LINES = 40
+
+/** Longer than any id ending: "block:" and a UUID. */
+const FULL_ID_MIN = 40
 
 /** The most panes `list` asks for a status, one rex call each, eight at a time. */
 const MAX_LISTED = 32
@@ -281,15 +306,34 @@ export class Terminals extends Context.Service<Terminals, {
 
     return Effect.gen(function*() {
       const registry = yield* Ref.make<Registry>(new Map())
-      const labels = Effect.map(Ref.get(registry), (r) => [...r.values()].map((o) => o.label))
 
-      /** An opened terminal by label or id, else any block id (read, wait, status, focus). */
-      const anyBlock = (action: "read" | "wait" | "status" | "focus", target: string) =>
+      /**
+       * The pane `target` names: a terminal this session opened (by label or
+       * id), else a pane in Pi's session as the rex CLI reads targets (id, id
+       * ending, label). A full block id outside the session passes through.
+       * One `rex block ls` call when the registry misses.
+       */
+      const resolve = (action: Targeted, target: string) =>
         Effect.gen(function*() {
           const found = findOpened(yield* Ref.get(registry), target)
           if (found !== undefined) return found
-          if (isBlockId(target)) return { block: target, label: target }
-          return yield* new NotOpened({ action, target, opened: yield* labels })
+          if (env.here === undefined) {
+            if (isBlockId(target)) return { block: target, label: target }
+            return yield* new NoSuchPane({ action, target, panes: [] })
+          }
+          const panes = yield* decoded(listArgs(env.here), panesOf)
+          const match = matchPane(panes, target)
+          switch (match.kind) {
+            case "Found":
+              return { block: match.pane.block, label: match.pane.label || match.pane.block }
+            case "Ambiguous":
+              return yield* new AmbiguousPane({ action, target, panes: match.panes })
+            case "None":
+              if (isBlockId(target) && target.length > FULL_ID_MIN) return { block: target, label: target }
+              return yield* new NoSuchPane({ action, target, panes })
+            default:
+              return absurd<never>(match)
+          }
         })
 
       type WaitEnd =
@@ -347,10 +391,11 @@ export class Terminals extends Context.Service<Terminals, {
           return end
         })
 
-      const opened = (action: "send" | "rename" | "close", target: string) =>
+      /** Like `resolve`, refusing Pi's own pane. */
+      const notSelf = (action: "send" | "rename" | "close", target: string) =>
         Effect.gen(function*() {
-          const found = findOpened(yield* Ref.get(registry), target)
-          if (found === undefined) return yield* new NotOpened({ action, target, opened: yield* labels })
+          const found = yield* resolve(action, target)
+          if (found.block === env.here?.block) return yield* new OwnPane({ action, block: found.block })
           return found
         })
 
@@ -385,13 +430,13 @@ export class Terminals extends Context.Service<Terminals, {
             )
           }
           case "Read": {
-            const { block } = yield* anyBlock("read", request.target)
+            const { block } = yield* resolve("read", request.target)
             const shown = lastLines(yield* screen(block), request.lines)
             const head = shown.omitted > 0 ? `[${shown.omitted} earlier lines omitted]\n` : ""
             return reply(head + shown.text, { block, omitted: shown.omitted })
           }
           case "Send": {
-            const target = yield* opened("send", request.target)
+            const target = yield* notSelf("send", request.target)
             const settle = request.settle
             const before = settle === undefined ? undefined : yield* statusOfBlock(target.block)
             const lastReportAt = before?.updatedAt ?? 0
@@ -407,7 +452,7 @@ export class Terminals extends Context.Service<Terminals, {
             )
           }
           case "Wait": {
-            const target = yield* anyBlock("wait", request.target)
+            const target = yield* resolve("wait", request.target)
             const end = yield* waitFor(target, request.condition, request.timeoutMs)
             const head = (() => {
               switch (end.kind) {
@@ -431,7 +476,7 @@ export class Terminals extends Context.Service<Terminals, {
             return reply(`${head} Last ${TAIL_LINES} lines:\n${text}`, { ...target, end: end.kind })
           }
           case "Status": {
-            const target = yield* anyBlock("status", request.target)
+            const target = yield* resolve("status", request.target)
             const [status, proc] = yield* Effect.all([statusOfBlock(target.block), processOfBlock(target.block)])
             const program = proc.exit === undefined
               ? `running ${proc.foreground ?? "(unknown)"}`
@@ -458,7 +503,7 @@ export class Terminals extends Context.Service<Terminals, {
             return reply(`${panes.length} panes in this session:\n${lines.join("\n")}${more}`, { count: panes.length })
           }
           case "Rename": {
-            const target = yield* opened("rename", request.target)
+            const target = yield* notSelf("rename", request.target)
             const taken = findOpened(yield* Ref.get(registry), request.label)
             if (taken !== undefined && taken.block !== target.block) {
               return yield* new LabelTaken({ label: request.label, block: taken.block })
@@ -469,12 +514,12 @@ export class Terminals extends Context.Service<Terminals, {
             return reply(`Renamed "${target.label}" to "${request.label}".`, { ...entry })
           }
           case "Focus": {
-            const target = yield* anyBlock("focus", request.target)
+            const target = yield* resolve("focus", request.target)
             yield* cli.run(focusArgs(target.block))
             return reply(`Focused "${target.label}".`, { ...target })
           }
           case "Close": {
-            const target = yield* opened("close", request.target)
+            const target = yield* notSelf("close", request.target)
             const closed = yield* cli.run(closeArgs(target.block)).pipe(
               Effect.as(true),
               Effect.catchIf((e) => e.code === NOT_FOUND, () => Effect.succeed(false))

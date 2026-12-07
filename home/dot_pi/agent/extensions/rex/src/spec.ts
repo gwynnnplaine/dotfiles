@@ -38,7 +38,7 @@ export const REX_PARAMS = obj({
   block: opt(str({
     minLength: 1,
     description:
-      "read, send, wait, status, rename, focus, close: the label you gave at open, or a block id (block:…). send, rename and close accept only terminals you opened."
+      "read, send, wait, status, rename, focus, close: a pane in this session by label, block id, or id ending (as `list` shows them). send, rename and close reach every pane but this Pi's own."
   })),
   text: opt(str({ minLength: 1, description: "send: text typed as-is; add keys: [\"enter\"] to submit it." })),
   keys: opt(arr(str({ minLength: 1 }), {

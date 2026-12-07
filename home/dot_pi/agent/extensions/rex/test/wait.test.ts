@@ -7,7 +7,7 @@ import * as Ref from "effect/Ref"
 import { type Request, SETTLED, type Settle } from "../src/core.ts"
 import {
   LabelTaken,
-  NotOpened,
+  OwnPane,
   PromptStalled,
   RexCli,
   RexFailed,
@@ -130,7 +130,6 @@ describe("wait", () => {
       const { run } = yield* setup({ process: [MISSING] })
       const result = yield* run({ kind: "Wait", target: "agent", condition: { kind: "Exit" }, timeoutMs: 1000 })
       assert.include(textOf(result), "closed")
-      assert.instanceOf(failure(yield* Effect.exit(run({ kind: "Close", target: "agent" }))), NotOpened)
     }))
 
   it.live("finds output already on screen or arriving later, and names the line", () =>
@@ -161,19 +160,19 @@ describe("rename, focus, status, list", () => {
       yield* run({ kind: "Close", target: "reviewer" })
     }))
 
-  it.effect("will not rename a terminal it did not open, or onto a taken label", () =>
+  it.effect("will not rename Pi's own pane, or onto a taken label", () =>
     Effect.gen(function*() {
       const { run } = yield* setup()
-      assert.instanceOf(failure(yield* Effect.exit(run({ kind: "Rename", target: "block:user", label: "x" }))), NotOpened)
+      assert.instanceOf(failure(yield* Effect.exit(run({ kind: "Rename", target: "block:pi", label: "x" }))), OwnPane)
       yield* run({ kind: "Open", program: { kind: "Shell" }, cwd: "/r", label: "other", placement: "tab", focus: false })
       assert.instanceOf(failure(yield* Effect.exit(run({ kind: "Rename", target: "agent", label: "other" }))), LabelTaken)
     }))
 
-  it.effect("focuses any block id", () =>
+  it.effect("focuses a session pane by label", () =>
     Effect.gen(function*() {
       const { calls, run } = yield* setup()
-      yield* run({ kind: "Focus", target: "block:user" })
-      assert.deepStrictEqual((yield* Ref.get(calls)).at(-1), ["focus", "block:user"])
+      yield* run({ kind: "Focus", target: "shell" })
+      assert.deepStrictEqual((yield* Ref.get(calls)).at(-1), ["focus", "block:pi"])
     }))
 
   it.effect("reports status and the program", () =>
