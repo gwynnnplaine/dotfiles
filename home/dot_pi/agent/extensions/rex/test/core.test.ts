@@ -2,8 +2,15 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import {
+  type AgentStatus,
   captureArgs,
   DEFAULT_LINES,
+  DEFAULT_TIMEOUT_MS,
+  panesOf,
+  processOf,
+  SETTLED,
+  statusOf,
+  stepTurn,
   findOpened,
   lastLines,
   openArgs,
@@ -52,7 +59,8 @@ describe("parseRequest", () => {
     assert.deepStrictEqual(parsed({ action: "send", block: "dev", text: "rs", keys: ["enter"] }), {
       kind: "Send",
       target: "dev",
-      inputs: [{ kind: "Text", text: "rs" }, { kind: "Keys", keys: ["enter"] }]
+      inputs: [{ kind: "Text", text: "rs" }, { kind: "Keys", keys: ["enter"] }],
+      settle: undefined
     })
   })
 
@@ -211,4 +219,132 @@ describe("lastLines", () => {
       assert.isTrue(all.join("\n").endsWith(out.text))
     }
   )
+})
+
+describe("parseRequest: wait, send with wait, and the herdr-parity actions", () => {
+  it("waits for exit by default, with a 600 s timeout", () => {
+    assert.deepStrictEqual(parsed({ action: "wait", block: "dev" }), {
+      kind: "Wait",
+      target: "dev",
+      condition: { kind: "Exit" },
+      timeoutMs: DEFAULT_TIMEOUT_MS
+    })
+  })
+
+  it("matches a literal pattern as text, a regex pattern as a regex", () => {
+    const literal = parsed({ action: "wait", block: "dev", pattern: "ready (1.2s)" })
+    const regex = parsed({ action: "wait", block: "dev", pattern: "^ready", regex: true, timeout: 5 })
+    if (literal.kind !== "Wait" || literal.condition.kind !== "Output") throw new Error("not an output wait")
+    if (regex.kind !== "Wait" || regex.condition.kind !== "Output") throw new Error("not an output wait")
+    assert.isTrue(literal.condition.pattern.test("x ready (1.2s) y"))
+    assert.isFalse(literal.condition.pattern.test("ready (1s2s)"))
+    assert.isTrue(regex.condition.pattern.test("log\nready now"))
+    assert.strictEqual(regex.timeoutMs, 5000)
+  })
+
+  it("rejects conflicting or malformed wait conditions", () => {
+    assert.include(reason({ action: "wait", block: "a", pattern: "x", states: ["idle"] }), "not both")
+    assert.include(reason({ action: "wait", block: "a", regex: true }), "only with pattern")
+    assert.include(reason({ action: "wait", block: "a", pattern: "(", regex: true }), "not a valid regular expression")
+  })
+
+  it("settles a send with wait on the settled states by default; refuses states without wait", () => {
+    const request = parsed({ action: "send", block: "agent", text: "go", keys: ["enter"], wait: true })
+    assert.deepStrictEqual(request.kind === "Send" ? request.settle : undefined, {
+      states: SETTLED,
+      timeoutMs: DEFAULT_TIMEOUT_MS
+    })
+    assert.include(reason({ action: "send", block: "agent", text: "go", states: ["done"] }), "only with wait")
+  })
+
+  it("parses rename, focus, status and list", () => {
+    assert.deepStrictEqual(parsed({ action: "rename", block: "a", label: "b" }), { kind: "Rename", target: "a", label: "b" })
+    assert.include(reason({ action: "rename", block: "a" }), "label is required")
+    assert.deepStrictEqual(parsed({ action: "focus", block: "a" }), { kind: "Focus", target: "a" })
+    assert.deepStrictEqual(parsed({ action: "status", block: "a" }), { kind: "Status", target: "a" })
+    assert.deepStrictEqual(parsed({ action: "list" }), { kind: "List" })
+    assert.include(reason({ action: "list", block: "a" }), "not used by list")
+  })
+})
+
+const record = (state: string, at: string, extra: object = {}) => ({ state, updated_at: at, ...extra })
+const out = (...records: ReadonlyArray<object>) => JSON.stringify({ records })
+
+describe("statusOf", () => {
+
+  it("takes the newest record, reading an unknown state as idle", () => {
+    const status = Result.getOrThrow(statusOf(out(
+      record("working", "2026-01-01T00:00:01Z", { app: "pi", msg: "old" }),
+      record("weird", "2026-01-01T00:00:02Z", { effective_app: "pi" })
+    )))
+    assert.strictEqual(status?.state, "idle")
+    assert.strictEqual(status?.app, "pi")
+    assert.strictEqual(status?.updatedAt, Date.parse("2026-01-01T00:00:02Z"))
+  })
+
+  it("is undefined with no records, a failure for output that does not decode", () => {
+    assert.isUndefined(Result.getOrThrow(statusOf(out())))
+    assert.isTrue(Result.isFailure(statusOf("nope")))
+  })
+})
+
+const at = (state: AgentStatus["state"], updatedAt: number): AgentStatus => ({
+  state,
+  updatedAt,
+  app: "pi",
+  msg: undefined,
+  waitingFor: undefined
+})
+const ctx = (isPastStall: boolean) => ({ states: SETTLED, sentAt: 100, isPastStall })
+
+describe("stepTurn", () => {
+
+  it("starts on any unsettled state, then settles on a settled one", () => {
+    assert.deepStrictEqual(stepTurn({ kind: "Sent" }, at("working", 200), ctx(false)), { kind: "Started" })
+    assert.deepStrictEqual(stepTurn({ kind: "Started" }, at("working", 300), ctx(true)), { kind: "Started" })
+    assert.deepStrictEqual(stepTurn({ kind: "Started" }, at("done", 400), ctx(true)), {
+      kind: "Settled",
+      status: at("done", 400)
+    })
+  })
+
+  it("does not settle on the status from before the input", () => {
+    assert.deepStrictEqual(stepTurn({ kind: "Sent" }, at("done", 100), ctx(false)), { kind: "Sent" })
+    assert.deepStrictEqual(stepTurn({ kind: "Sent" }, at("done", 100), ctx(true)), { kind: "Stalled" })
+    assert.deepStrictEqual(stepTurn({ kind: "Sent" }, undefined, ctx(true)), { kind: "Stalled" })
+  })
+
+  it("settles a turn too fast to see from a report newer than the input, once past the stall", () => {
+    assert.deepStrictEqual(stepTurn({ kind: "Sent" }, at("done", 150), ctx(false)), { kind: "Sent" })
+    assert.deepStrictEqual(stepTurn({ kind: "Sent" }, at("done", 150), ctx(true)), {
+      kind: "Settled",
+      status: at("done", 150)
+    })
+  })
+})
+
+describe("panesOf and processOf", () => {
+  it("decodes rex block ls, marking terminals", () => {
+    const panes = Result.getOrThrow(panesOf(JSON.stringify({
+      blocks: [
+        { block_id: "block:a", label: "dev", creator_name: "com.superlogical.terminal", window_id: "window:w" },
+        { block_id: "block:b" }
+      ]
+    })))
+    assert.deepStrictEqual(panes, [
+      { block: "block:a", label: "dev", window: "window:w", isTerminal: true },
+      { block: "block:b", label: "", window: undefined, isTerminal: false }
+    ])
+  })
+
+  it("decodes a running and an exited program", () => {
+    assert.deepStrictEqual(Result.getOrThrow(processOf(`{"last_exit":null,"foreground":{"name":"node","argv0":"pi"}}`)), {
+      foreground: "pi",
+      exit: undefined
+    })
+    assert.deepStrictEqual(Result.getOrThrow(processOf(`{"last_exit":{"exit_code":1,"error":"exit status 1"}}`)), {
+      foreground: undefined,
+      exit: { code: 1, error: "exit status 1" }
+    })
+  })
 })

@@ -1,8 +1,10 @@
 /**
  * rex: one `rex` tool over the Rex CLI, for work the user should be able to
  * watch or take over (a dev server, a watcher, a REPL, another agent): open
- * it in a Rex tab or a pane beside Pi, read its screen, type into it, close
- * it. Send and close reach only blocks this session opened; read reaches any.
+ * it in a Rex tab or a pane beside Pi, read its screen, type into it, wait
+ * for an exit, output, or an agent's reported state (OSC 7501), list, rename,
+ * focus and close it: the herdr layout/pane/agent tools, on Rex. Send, rename
+ * and close reach only blocks this session opened; the rest reach any block.
  *
  * lazy-tools keeps it behind `rex_enable`, so its schema costs nothing in the
  * sessions that never need it.

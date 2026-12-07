@@ -56,7 +56,7 @@ describe("Terminals", () => {
     Effect.gen(function*() {
       const { calls, run } = yield* setup()
       yield* run(open)
-      yield* run({ kind: "Send", target: "dev", inputs: [{ kind: "Text", text: "ls" }, { kind: "Keys", keys: ["enter"] }] })
+      yield* run({ kind: "Send", target: "dev", inputs: [{ kind: "Text", text: "ls" }, { kind: "Keys", keys: ["enter"] }], settle: undefined })
       const closed = yield* run({ kind: "Close", target: "dev" })
       assert.deepStrictEqual((yield* Ref.get(calls)).slice(1), [
         ["send", "-b", "block:new", "--", "ls"],
@@ -72,7 +72,7 @@ describe("Terminals", () => {
     Effect.gen(function*() {
       const { calls, run } = yield* setup()
       for (const request of [
-        { kind: "Send", target: "block:user", inputs: [{ kind: "Text", text: "rm -rf /" }] },
+        { kind: "Send", target: "block:user", inputs: [{ kind: "Text", text: "rm -rf /" }], settle: undefined },
         { kind: "Close", target: "block:user" }
       ] as const) {
         assert.instanceOf(failure(yield* Effect.exit(run(request))), NotOpened)

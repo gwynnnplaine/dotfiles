@@ -4,14 +4,20 @@ import { defineSpec } from "@vh/pi-effect/manifest"
 /** The most screen lines one `read` returns. */
 export const MAX_LINES = 2000
 
+/** The longest one `wait` (or `send` with `wait`) blocks: 4 h, the longest agent run worth waiting on. */
+export const MAX_WAIT_SECONDS = 14_400
+
+/** The states a program reports to Rex (OSC 7501). Pi reports all of them. */
+export const AGENT_STATES = ["idle", "working", "done", "blocked", "error"] as const
+
 /**
  * One flat object, not a union of per-action objects: a tool's input schema
  * must be a JSON object at the top level. core.ts parses it into a `Request`.
  */
 export const REX_PARAMS = obj({
-  action: oneOf(["open", "read", "send", "close"], {
+  action: oneOf(["open", "read", "send", "wait", "status", "list", "rename", "focus", "close"], {
     description:
-      "open: start a terminal in a new Rex tab, a pane beside this one, or a floating pane over this tab. read: print a terminal's screen. send: type text and/or press keys in it. close: close it."
+      "open: start a terminal (a shell, a command, or an agent such as `pi --model …`) in a new Rex tab, a pane beside this one, or a floating pane. read: print its screen. send: type text and/or press keys; with wait, also wait for an agent to finish the turn. wait: block until the program exits, output matches pattern, or an agent reaches one of states. status: an agent's reported state and the foreground process. list: every pane in this session with its state. rename: relabel a terminal. focus: show a pane to the user. close: close it."
   }),
   command: opt(str({
     minLength: 1,
@@ -21,7 +27,8 @@ export const REX_PARAMS = obj({
   label: opt(str({
     minLength: 1,
     maxLength: 60,
-    description: "open: the tab or pane name, unique among the terminals you opened; later calls can pass it as `block`."
+    description:
+      "open, rename: the tab or pane name, unique among the terminals you opened; later calls can pass it as `block`."
   })),
   placement: opt(oneOf(["tab", "right", "below", "float"], {
     description:
@@ -31,7 +38,7 @@ export const REX_PARAMS = obj({
   block: opt(str({
     minLength: 1,
     description:
-      "read, send, close: the label you gave at open, or a block id (block:…). send and close accept only terminals you opened."
+      "read, send, wait, status, rename, focus, close: the label you gave at open, or a block id (block:…). send, rename and close accept only terminals you opened."
   })),
   text: opt(str({ minLength: 1, description: "send: text typed as-is; add keys: [\"enter\"] to submit it." })),
   keys: opt(arr(str({ minLength: 1 }), {
@@ -43,6 +50,26 @@ export const REX_PARAMS = obj({
     minimum: 1,
     maximum: MAX_LINES,
     description: "read: how many of the last screen lines to return. Default 200."
+  })),
+  pattern: opt(str({
+    minLength: 1,
+    description:
+      "wait: text to wait for on the screen (existing output counts). Leave out pattern and states to wait for the program to exit."
+  })),
+  regex: opt(bool({ description: "wait: read pattern as a JavaScript regular expression. Default false." })),
+  states: opt(arr(oneOf(AGENT_STATES), {
+    minItems: 1,
+    description:
+      "wait, send with wait: the agent states that end the wait. Default for send: idle, done, blocked, error (the turn settled)."
+  })),
+  wait: opt(bool({
+    description:
+      "send: after the input, wait until the agent starts and then settles on one of states; returns its state and screen. Default false."
+  })),
+  timeout: opt(int({
+    minimum: 1,
+    maximum: MAX_WAIT_SECONDS,
+    description: "wait, send with wait: seconds to wait before giving up; nothing is stopped then. Default 600."
   }))
 })
 
@@ -56,9 +83,9 @@ export const spec = defineSpec({
     rex: {
       label: "Rex",
       description:
-        "Run work the user should see in Rex, the terminal Pi runs in: open a terminal in a new tab, a pane beside this one, or a floating pane over this tab, read its screen, type into it, close it. Use it for long-running or interactive programs (dev servers, watchers, REPLs, another agent); use bash for commands whose output you only need once.",
+        "Run work the user should see in Rex, the terminal Pi runs in: open a terminal in a new tab, a pane beside this one, or a floating pane, read its screen, type into it, wait on it, rename, focus and close it. Use it for long-running or interactive programs (dev servers, watchers, REPLs) and for other agents: open `pi --model …` in a pane, send the task with wait: true, and read the settled reply; never poll with sleep loops in bash. Use bash for commands whose output you only need once.",
       promptSnippet:
-        "Open, read, type into and close Rex tabs, panes or floating panes for long-running or interactive programs the user should see.",
+        "Open, read, type into, wait on, rename, focus and close Rex tabs and panes; start and drive other agents (pi) in them.",
       parameters: REX_PARAMS
     }
   }

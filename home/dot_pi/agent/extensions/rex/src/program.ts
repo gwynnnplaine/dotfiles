@@ -7,20 +7,37 @@ import { absurd } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Ref from "effect/Ref"
 import { join } from "node:path"
+import * as Clock from "effect/Clock"
+import * as Result from "effect/Result"
 import {
+  type AgentStatus,
+  callArgs,
   captureArgs,
   closeArgs,
+  type Condition,
+  describeCondition,
+  describeStatus,
   findOpened,
+  focusArgs,
   type Here,
   isBlockId,
   lastLines,
+  listArgs,
   openArgs,
   type Opened,
   openedBlock,
+  panesOf,
   parseRequest,
+  processOf,
+  type ProcessInfo,
   type Registry,
+  renameArgs,
   type Request,
   sendArgs,
+  type Settle,
+  statusOf,
+  stepTurn,
+  type Turn,
   viewArgs,
   windowOf
 } from "./core.ts"
@@ -47,14 +64,48 @@ export class RexFailed extends Data.TaggedError("RexFailed")<{
   }
 }
 
-export class NotInRex extends Data.TaggedError("NotInRex")<{}> {
+export class NotInRex extends Data.TaggedError("NotInRex")<{ readonly action: "open" | "list" }> {
   override get message() {
-    return "rex open: this Pi does not run in a Rex terminal (REX_BLOCK is unset), so there is no session to open a tab in. Start Pi from a Rex terminal."
+    return `rex ${this.action}: this Pi does not run in a Rex terminal (REX_BLOCK is unset), so it has no session to work in. Start Pi from a Rex terminal.`
+  }
+}
+
+/** Rex answered a call with output its schema does not describe: a Rex version this tool does not know. */
+export class UnexpectedOutput extends Data.TaggedError("UnexpectedOutput")<{
+  readonly args: ReadonlyArray<string>
+  readonly reason: string
+}> {
+  override get message() {
+    return `rex ${this.args.join(" ")}: output did not decode (${this.reason.slice(0, 300)}). Check \`rex version\`; this tool may need updating for it.`
+  }
+}
+
+/** The wait ran out; nothing was stopped, and the condition may still come. */
+export class WaitTimedOut extends Data.TaggedError("WaitTimedOut")<{
+  readonly action: "wait" | "send"
+  readonly label: string
+  readonly awaited: string
+  readonly seconds: number
+  readonly last: string
+}> {
+  override get message() {
+    return `rex ${this.action}: "${this.label}" did not reach ${this.awaited} within ${this.seconds} s (last: ${this.last}). Nothing was stopped; wait again with a longer timeout, or read it.`
+  }
+}
+
+/** No status report followed the input, so it may not have reached an agent. */
+export class PromptStalled extends Data.TaggedError("PromptStalled")<{
+  readonly label: string
+  readonly seconds: number
+  readonly last: string
+}> {
+  override get message() {
+    return `rex send: "${this.label}" reported no new status within ${this.seconds} s of the input (last: ${this.last}), so the input was typed but may not have started a turn: the pane may not run an agent that reports status, or it was busy. Read it before sending again.`
   }
 }
 
 export class NotOpened extends Data.TaggedError("NotOpened")<{
-  readonly action: "read" | "send" | "close"
+  readonly action: "read" | "send" | "wait" | "status" | "rename" | "focus" | "close"
   readonly target: string
   readonly opened: ReadonlyArray<string>
 }> {
@@ -110,7 +161,31 @@ export class RexCli extends Context.Service<RexCli, {
   )
 }
 
-export type TerminalError = RexFailed | NotInRex | NotOpened | LabelTaken | OpenUncertain
+export type TerminalError =
+  | RexFailed
+  | NotInRex
+  | NotOpened
+  | LabelTaken
+  | OpenUncertain
+  | UnexpectedOutput
+  | WaitTimedOut
+  | PromptStalled
+
+/** Timing for waits; tests shorten it. */
+export interface Timing {
+  /** Between two polls of a waited-on terminal. */
+  readonly pollMs: number
+  /** How long `send` with `wait` gives the agent to report the turn starting. */
+  readonly stallMs: number
+}
+
+export const DEFAULT_TIMING: Timing = { pollMs: 1000, stallMs: 10_000 }
+
+/** Lines of screen a wait's reply ends with, so the model rarely needs a read after it. */
+const TAIL_LINES = 40
+
+/** The most panes `list` asks for a status, one rex call each, eight at a time. */
+const MAX_LISTED = 32
 
 /** A tool result: the text the model reads, and details for the transcript. */
 export type Reply = AgentToolResult<Record<string, unknown>>
@@ -147,12 +222,132 @@ export const envFrom = (env: NodeJS.ProcessEnv): TerminalEnv => {
 export class Terminals extends Context.Service<Terminals, {
   readonly run: (request: Request) => Effect.Effect<Reply, TerminalError>
 }>()("rex/Terminals") {
-  static readonly make = (cli: RexCli["Service"], env: TerminalEnv) =>
-    Effect.gen(function*() {
+  static readonly make = (cli: RexCli["Service"], env: TerminalEnv, timing: Timing = DEFAULT_TIMING) => {
+    const decoded = <A>(args: ReadonlyArray<string>, decode: (stdout: string) => Result.Result<A, string>) =>
+      Effect.flatMap(cli.run(args), (stdout) =>
+        Result.match(decode(stdout), {
+          onFailure: (reason) => Effect.fail(new UnexpectedOutput({ args, reason })),
+          onSuccess: Effect.succeed
+        }))
+
+    const statusOfBlock = (block: string) => decoded(callArgs(block, "program_status"), statusOf)
+    const processOfBlock = (block: string) => decoded(callArgs(block, "process"), processOf)
+    const screen = (block: string) => cli.run(captureArgs(block))
+    const tail = (block: string) => Effect.map(screen(block), (text) => lastLines(text, TAIL_LINES).text)
+
+    /**
+     * Polls `probe` every pollMs until it yields a value or `timeoutMs`
+     * passes (undefined then). Bounded by the deadline; Pi's abort interrupts the sleep.
+     */
+    const poll = <A, E>(probe: Effect.Effect<A | undefined, E>, timeoutMs: number) =>
+      Effect.gen(function*() {
+        const deadline = (yield* Clock.currentTimeMillis) + timeoutMs
+        while (true) {
+          const hit = yield* probe
+          if (hit !== undefined) return hit
+          if ((yield* Clock.currentTimeMillis) >= deadline) return undefined
+          yield* Effect.sleep(timing.pollMs)
+        }
+      })
+
+    /** Polls the agent's status after an input until the turn settles (see `Turn`). */
+    const settleTurn = (target: Opened, settle: Settle, lastReportAt: number) =>
+      Effect.gen(function*() {
+        let turn: Turn = { kind: "Sent" }
+        let last: AgentStatus | undefined
+        const stallAt = (yield* Clock.currentTimeMillis) + timing.stallMs
+        const probe = Effect.gen(function*() {
+          last = yield* statusOfBlock(target.block)
+          if (turn.kind === "Settled" || turn.kind === "Stalled") return turn
+          const now = yield* Clock.currentTimeMillis
+          turn = stepTurn(turn, last, { states: settle.states, sentAt: lastReportAt, isPastStall: now >= stallAt })
+          return turn.kind === "Settled" || turn.kind === "Stalled" ? turn : undefined
+        })
+        const end = yield* poll(probe, settle.timeoutMs)
+        if (end === undefined) {
+          return yield* new WaitTimedOut({
+            action: "send",
+            label: target.label,
+            awaited: `state ${settle.states.join(" or ")}`,
+            seconds: settle.timeoutMs / 1000,
+            last: describeStatus(last)
+          })
+        }
+        if (end.kind === "Stalled") {
+          return yield* new PromptStalled({ label: target.label, seconds: timing.stallMs / 1000, last: describeStatus(last) })
+        }
+        return end.status
+      })
+
+    return Effect.gen(function*() {
       const registry = yield* Ref.make<Registry>(new Map())
       const labels = Effect.map(Ref.get(registry), (r) => [...r.values()].map((o) => o.label))
 
-      const opened = (action: "send" | "close", target: string) =>
+      /** An opened terminal by label or id, else any block id (read, wait, status, focus). */
+      const anyBlock = (action: "read" | "wait" | "status" | "focus", target: string) =>
+        Effect.gen(function*() {
+          const found = findOpened(yield* Ref.get(registry), target)
+          if (found !== undefined) return found
+          if (isBlockId(target)) return { block: target, label: target }
+          return yield* new NotOpened({ action, target, opened: yield* labels })
+        })
+
+      type WaitEnd =
+        | { readonly kind: "Exited"; readonly exit: NonNullable<ProcessInfo["exit"]> }
+        | { readonly kind: "Closed" }
+        | { readonly kind: "Matched"; readonly line: string }
+        | { readonly kind: "Reached"; readonly status: AgentStatus }
+
+      const waitFor = (target: Opened, condition: Condition, timeoutMs: number) =>
+        Effect.gen(function*() {
+          let last = "nothing yet"
+          const probe: Effect.Effect<WaitEnd | undefined, TerminalError> = (() => {
+            switch (condition.kind) {
+              case "Exit":
+                return processOfBlock(target.block).pipe(
+                  Effect.map((p): WaitEnd | undefined => {
+                    last = p.foreground === undefined ? "running" : `running ${p.foreground}`
+                    return p.exit === undefined ? undefined : { kind: "Exited", exit: p.exit }
+                  }),
+                  Effect.catchIf(
+                    (e): e is RexFailed => e instanceof RexFailed && e.code === NOT_FOUND,
+                    () => Effect.succeed<WaitEnd>({ kind: "Closed" })
+                  )
+                )
+              case "Output":
+                return Effect.map(screen(target.block), (text): WaitEnd | undefined => {
+                  const match = condition.pattern.exec(text)
+                  last = "no match"
+                  if (match === null) return undefined
+                  const start = text.lastIndexOf("\n", match.index) + 1
+                  const end = text.indexOf("\n", match.index)
+                  return { kind: "Matched", line: text.slice(start, end === -1 ? undefined : end) }
+                })
+              case "State":
+                return Effect.map(statusOfBlock(target.block), (status): WaitEnd | undefined => {
+                  last = describeStatus(status)
+                  const reached = status !== undefined
+                    && (condition.states as ReadonlyArray<string>).includes(status.state)
+                  return reached ? { kind: "Reached", status } : undefined
+                })
+              default:
+                return absurd(condition)
+            }
+          })()
+          const end = yield* poll(probe, timeoutMs)
+          if (end === undefined) {
+            return yield* new WaitTimedOut({
+              action: "wait",
+              label: target.label,
+              awaited: describeCondition(condition),
+              seconds: timeoutMs / 1000,
+              last
+            })
+          }
+          return end
+        })
+
+      const opened = (action: "send" | "rename" | "close", target: string) =>
         Effect.gen(function*() {
           const found = findOpened(yield* Ref.get(registry), target)
           if (found === undefined) return yield* new NotOpened({ action, target, opened: yield* labels })
@@ -166,7 +361,7 @@ export class Terminals extends Context.Service<Terminals, {
         yield* Effect.annotateCurrentSpan({ "rex.action": request.kind })
         switch (request.kind) {
           case "Open": {
-            if (env.here === undefined) return yield* new NotInRex()
+            if (env.here === undefined) return yield* new NotInRex({ action: "open" })
             const taken = findOpened(yield* Ref.get(registry), request.label)
             if (taken !== undefined) return yield* new LabelTaken({ label: request.label, block: taken.block })
             // A float lands over Pi's window, not whichever one the user is viewing.
@@ -190,19 +385,93 @@ export class Terminals extends Context.Service<Terminals, {
             )
           }
           case "Read": {
-            const found = findOpened(yield* Ref.get(registry), request.target)
-            const block = found?.block ?? (isBlockId(request.target) ? request.target : undefined)
-            if (block === undefined) {
-              return yield* new NotOpened({ action: "read", target: request.target, opened: yield* labels })
-            }
-            const screen = lastLines(yield* cli.run(captureArgs(block)), request.lines)
-            const head = screen.omitted > 0 ? `[${screen.omitted} earlier lines omitted]\n` : ""
-            return reply(head + screen.text, { block, omitted: screen.omitted })
+            const { block } = yield* anyBlock("read", request.target)
+            const shown = lastLines(yield* screen(block), request.lines)
+            const head = shown.omitted > 0 ? `[${shown.omitted} earlier lines omitted]\n` : ""
+            return reply(head + shown.text, { block, omitted: shown.omitted })
           }
           case "Send": {
             const target = yield* opened("send", request.target)
+            const settle = request.settle
+            const before = settle === undefined ? undefined : yield* statusOfBlock(target.block)
+            const lastReportAt = before?.updatedAt ?? 0
             for (const input of request.inputs) yield* cli.run(sendArgs(target.block, input))
-            return reply(`Sent to "${target.label}". Read it to see the effect.`, { ...target })
+            if (settle === undefined) {
+              return reply(`Sent to "${target.label}". Read it to see the effect.`, { ...target })
+            }
+            const status = yield* settleTurn(target, settle, lastReportAt)
+            const text = yield* tail(target.block)
+            return reply(
+              `"${target.label}" settled: ${describeStatus(status)}. Last ${TAIL_LINES} lines:\n${text}`,
+              { ...target, state: status.state }
+            )
+          }
+          case "Wait": {
+            const target = yield* anyBlock("wait", request.target)
+            const end = yield* waitFor(target, request.condition, request.timeoutMs)
+            const head = (() => {
+              switch (end.kind) {
+                case "Exited":
+                  return `"${target.label}" exited ${end.exit.code}${end.exit.error === undefined ? "" : ` (${end.exit.error})`}.`
+                case "Closed":
+                  return `"${target.label}" closed; its exit status is gone with it.`
+                case "Matched":
+                  return `"${target.label}" shows ${describeCondition(request.condition)}: ${end.line}`
+                case "Reached":
+                  return `"${target.label}" is ${describeStatus(end.status)}.`
+                default:
+                  return absurd<string>(end)
+              }
+            })()
+            if (end.kind === "Closed") {
+              yield* forget(target.block)
+              return reply(head, { ...target, end: end.kind })
+            }
+            const text = yield* tail(target.block)
+            return reply(`${head} Last ${TAIL_LINES} lines:\n${text}`, { ...target, end: end.kind })
+          }
+          case "Status": {
+            const target = yield* anyBlock("status", request.target)
+            const [status, proc] = yield* Effect.all([statusOfBlock(target.block), processOfBlock(target.block)])
+            const program = proc.exit === undefined
+              ? `running ${proc.foreground ?? "(unknown)"}`
+              : `exited ${proc.exit.code}`
+            return reply(
+              `"${target.label}" (${target.block}): ${describeStatus(status)}; ${program}.`,
+              { ...target, state: status?.state, foreground: proc.foreground, exit: proc.exit?.code }
+            )
+          }
+          case "List": {
+            if (env.here === undefined) return yield* new NotInRex({ action: "list" })
+            const here = env.here
+            const panes = yield* decoded(listArgs(here), panesOf)
+            const mine = yield* Ref.get(registry)
+            const shown = panes.slice(0, MAX_LISTED)
+            const lines = yield* Effect.forEach(shown, (pane) =>
+              Effect.gen(function*() {
+                const status = pane.isTerminal ? yield* statusOfBlock(pane.block) : undefined
+                const ours = mine.get(pane.block)
+                const who = pane.block === here.block ? " (this Pi)" : ours === undefined ? "" : " (opened here)"
+                return `- ${ours?.label ?? pane.label} ${pane.block}${who}: ${describeStatus(status)}`
+              }), { concurrency: 8 })
+            const more = panes.length > shown.length ? `\n[${panes.length - shown.length} more panes not shown]` : ""
+            return reply(`${panes.length} panes in this session:\n${lines.join("\n")}${more}`, { count: panes.length })
+          }
+          case "Rename": {
+            const target = yield* opened("rename", request.target)
+            const taken = findOpened(yield* Ref.get(registry), request.label)
+            if (taken !== undefined && taken.block !== target.block) {
+              return yield* new LabelTaken({ label: request.label, block: taken.block })
+            }
+            yield* cli.run(renameArgs(target.block, request.label))
+            const entry: Opened = { block: target.block, label: request.label }
+            yield* Ref.update(registry, (r) => new Map([...r, [target.block, entry]]))
+            return reply(`Renamed "${target.label}" to "${request.label}".`, { ...entry })
+          }
+          case "Focus": {
+            const target = yield* anyBlock("focus", request.target)
+            yield* cli.run(focusArgs(target.block))
+            return reply(`Focused "${target.label}".`, { ...target })
           }
           case "Close": {
             const target = yield* opened("close", request.target)
@@ -220,6 +489,7 @@ export class Terminals extends Context.Service<Terminals, {
 
       return Terminals.of({ run })
     })
+  }
 
   static readonly layer = Layer.effect(
     Terminals,

@@ -51,7 +51,7 @@ export const REX = {
   tools: ["rex"],
   label: "Rex tabs and panes",
   when:
-    "Call rex_enable first to run something the user should see in its own Rex tab, pane or floating pane (a dev server, a watcher, a REPL, another agent), then read its screen, type into it, or close it.",
+    "Call rex_enable first to run something the user should see in its own Rex tab, pane or floating pane (a dev server, a watcher, a REPL, another agent such as pi), then read its screen, type into it, wait for it to exit, print output, or finish an agent turn, list panes and agent states, rename, focus, or close it.",
   // "rex" as a word: a prompt naming Rex, its CLI, or the rex skill (expanded into the prompt).
   trigger: /\brex\b/i
 } as const satisfies Group
