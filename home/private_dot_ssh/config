@@ -1,3 +1,8 @@
+# Post-quantum key exchange first. macOS /etc/ssh/crypto.conf puts
+# ecdh-sha2-nistp256 first, so without this line no session is post-quantum.
+# The first value read wins, and this file is read before the system config.
+KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256
+
 # Added by OrbStack: 'orb' SSH host for Linux machines
 # This only works if it's at the top of ssh_config (before any Host blocks).
 # This won't be added again if you remove it.
