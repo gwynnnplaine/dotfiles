@@ -48,6 +48,15 @@ def --wrapped pib [...args] {
     --model anthropic/claude-opus-5-5 ...$args)
 }
 
+# Today's goals for this repo, in a narrow Rex pane on the right.
+# One file per repo under ~/todo, outside the repo so it never shows in git.
+def todo [] {
+  let repo = (git rev-parse --show-toplevel | path basename)
+  let dir = ($nu.home-dir | path join todo)
+  mkdir $dir
+  ^rex split --split right --ratio 25 --label $"todo:($repo)" --focus=false -- nvim ($dir | path join $"($repo).md")
+}
+
 # listing — bare `ls` stays Nu's builtin (structured output); eza powers these
 alias ll  = eza -lh --icons --group-directories-first
 alias la  = eza -lah --icons --group-directories-first
