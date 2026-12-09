@@ -12,6 +12,7 @@ vim.opt.mouse = "a"
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
 vim.opt.hlsearch = false
+vim.opt.inccommand = "split" -- live preview of :s in a split
 
 -- Tabs (2 spaces)
 vim.opt.expandtab = true
@@ -23,9 +24,9 @@ vim.opt.smartindent = true
 vim.opt.undofile = true
 
 -- Visual comfort
-vim.opt.termguicolors = true
 vim.opt.cursorline = true
 vim.opt.signcolumn = "yes"
+vim.opt.winborder = "rounded" -- floats: hover, signature, diagnostics
 
 -- Block cursor in every mode. In insert it stays block but blinks.
 vim.opt.guicursor = "n-v-c:block,i-ci-ve:block-blinkwait300-blinkon200-blinkoff150,r-cr:hor20,o:hor50"
@@ -41,13 +42,16 @@ vim.opt.updatetime = 250
 vim.opt.scrolloff = 8
 vim.opt.sidescrolloff = 8
 
--- Smarter buffers
-vim.opt.hidden = true
+-- Ask to save instead of failing on :q with changes
+vim.opt.confirm = true
 
 -- No swap files
 vim.opt.swapfile = false
 
--- Folding (driven by nvim-ufo; start fully unfolded)
+-- Folding from treesitter; first line keeps its highlighting. Start unfolded.
+vim.opt.foldmethod = "expr"
+vim.opt.foldexpr = "v:lua.vim.treesitter.foldexpr()"
+vim.opt.foldtext = ""
 vim.opt.foldcolumn = "0"
 vim.opt.foldenable = true
 vim.opt.foldlevel = 99

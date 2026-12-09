@@ -1,3 +1,6 @@
+-- Cache compiled Lua modules (faster startup)
+vim.loader.enable()
+
 -- Set leader key FIRST (before plugins)
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "

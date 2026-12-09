@@ -1,4 +1,4 @@
--- Visualize the undo history as a tree.
-vim.pack.add({ "https://github.com/mbbill/undotree" })
+-- Visualize the undo history as a tree (built into Neovim since 0.12).
+vim.cmd.packadd("nvim.undotree")
 
-vim.keymap.set("n", "<leader>u", "<cmd>UndotreeToggle<cr>", { desc = "Undo tree" })
+vim.keymap.set("n", "<leader>u", "<cmd>Undotree<cr>", { desc = "Undo tree" })
