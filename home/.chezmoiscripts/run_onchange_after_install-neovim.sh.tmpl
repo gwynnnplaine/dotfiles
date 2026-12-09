@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Installs and selects the Neovim version pinned in .chezmoidata/packages.yaml
+# (`neovim`). bob comes from brew.formulae; its nvim-bin is on PATH via
+# nushell/config.nu. Plugins are pinned separately in nvim-pack-lock.json.
+#   neovim: {{ .neovim }}
+
+if ! command -v bob >/dev/null 2>&1; then
+  echo "⚠️  bob not found; skipping Neovim {{ .neovim }} (re-run chezmoi apply once Homebrew has installed bob)." >&2
+  exit 0
+fi
+
+echo "📝 Installing Neovim {{ .neovim }} with bob..."
+bob use {{ .neovim | quote }}

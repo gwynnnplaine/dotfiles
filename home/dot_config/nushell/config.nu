@@ -3,7 +3,7 @@
 # ── PATH ──────────────────────────────────────────────────────────────────────
 $env.PATH ++= [
     "~/.local/bin"
-    "~/.local/share/bob/nvim-bin"
+    $"($env.HOME)/Library/Application Support/bob/nvim-bin" # bob's default on macOS
     "/opt/homebrew/bin"
     "/opt/homebrew/sbin"
     "/opt/homebrew/opt/libpq/bin" # keg-only: psql, pg_dump, createdb

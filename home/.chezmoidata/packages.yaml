@@ -13,6 +13,7 @@ brew:
     - "fzf"
     - "gh"
     - "carapace"
+    - "bob" # Neovim version manager; installs the `neovim` version below
     - "eza"
     - "git"
     - "git-delta"
@@ -45,6 +46,7 @@ brew:
     - "gmp"
     - "readline"
     - "tfenv"
+    - "ffmpeg"
   casks:
     - "alt-tab"
     - "font-iosevka-nerd-font"
@@ -63,6 +65,10 @@ brew:
     - "shottr"
     - "figma"
     - "stremio"
+
+# Neovim version, installed and selected with `bob use` by
+# run_onchange_after_install-neovim. Editing it re-runs the script.
+neovim: "v0.13.0"
 
 # Global npm CLIs installed with `vp install -g` (Vite+ manages Node).
 # See run_onchange_install-npm-globals.sh.tmpl.
