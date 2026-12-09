@@ -14,6 +14,7 @@ brew:
     - "gh"
     - "carapace"
     - "bob" # Neovim version manager; installs the `neovim` version below
+    - "lua-language-server" # lua_ls for the Neovim config
     - "eza"
     - "git"
     - "git-delta"
@@ -74,6 +75,6 @@ neovim: "v0.13.0"
 # See run_onchange_install-npm-globals.sh.tmpl.
 npm_globals:
   - "typescript-language-server" # TS/JS LSP (supi-lsp)
-  - "typescript" # tsserver backing typescript-language-server
+  - "typescript" # TS 7: global `tsc --lsp` for Neovim outside TS <= 6 projects (no tsserver.js)
   - "bash-language-server" # Bash/sh/zsh LSP (supi-lsp); shellcheck via brew.formulae
   - "vscode-langservers-extracted" # provides vscode-html-language-server (+css/json/eslint)

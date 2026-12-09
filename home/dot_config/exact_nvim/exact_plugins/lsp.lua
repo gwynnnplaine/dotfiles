@@ -2,7 +2,18 @@ vim.pack.add{
   { src = "https://github.com/neovim/nvim-lspconfig" },
 }
 
--- TypeScript/JavaScript handled by typescript-tools.nvim (see plugins/typescript-tools.lua)
+-- TypeScript/JavaScript: see plugins/typescript.lua
+
+-- Lua (this config). Server from Homebrew: lua-language-server.
+vim.lsp.config("lua_ls", {
+  settings = {
+    Lua = {
+      runtime = { version = "LuaJIT" },
+      workspace = { checkThirdParty = false, library = { vim.env.VIMRUNTIME } },
+    },
+  },
+})
+vim.lsp.enable("lua_ls")
 
 -- Neovim's defaults already map K (hover), grr (references), grn (rename),
 -- gra (code action), gri (implementation), grt (type definition).
