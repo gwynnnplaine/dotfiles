@@ -20,3 +20,4 @@
 .pi/agent/extensions/read-guard/core.test.ts
 .agents/skills/commit
 .agents/skills/writing-for-agents
+.agents/skills/retro
