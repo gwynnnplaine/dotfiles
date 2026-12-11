@@ -18,6 +18,9 @@
 .pi/agent/git
 .pi/agent/run-history.jsonl
 .pi/agent/.update-check
+# Pi's managed install (run_once_after_install-pi): releases and launcher.
+.pi/agent/install
+.pi/agent/bin
 .pi/agent/*.log
 .pi/agent/*.bak-*
 .pi/agent/*.bak.*

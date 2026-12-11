@@ -2,14 +2,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Installs Pi once into Homebrew's prefix, so it stays on PATH whichever Node
-# version vp resolves per project (it still needs Node >= 22.19). After this,
-# Pi updates itself.
-if command -v pi >/dev/null 2>&1; then
+# Installs Pi with its own installer (pi.dev/install.sh): a release with pinned
+# dependencies under ~/.pi/agent/install, launched by ~/.pi/agent/bin/pi and
+# linked into ~/.local/bin. `pi update` updates it after this. Pi runs on the
+# active Node, which must be >= 22.19.
+if [ -f "$HOME/.pi/agent/install/managed-install.json" ]; then
   exit 0
 fi
+
+# Earlier dotfiles installed Pi with npm into Homebrew's prefix. The installer
+# only migrates a Pi in npm's global prefix, which is the active Node's, so it
+# would install alongside this one and leave it first on PATH. Remove it here.
+legacy_prefix="$(brew --prefix)"
+if [ -d "$legacy_prefix/lib/node_modules/@earendil-works/pi-coding-agent" ]; then
+  echo "🧹 Removing the npm-installed Pi from $legacy_prefix..."
+  npm uninstall -g --prefix "$legacy_prefix" @earendil-works/pi-coding-agent
+fi
+
+# The installer links pi into the first user bin dir on PATH (~/bin before
+# ~/.local/bin in zsh). Only ~/.local/bin is on PATH in both zsh and Nushell.
 echo "🤖 Installing Pi..."
-npm install -g --prefix "$(brew --prefix)" @earendil-works/pi-coding-agent
+curl -fsSL https://pi.dev/install.sh | PATH="$HOME/.local/bin:$PATH" sh
 {{ else -}}
 #!/usr/bin/env bash
 echo "⚠️  npm not found; skipping Pi (re-run chezmoi apply once Node is ready)."

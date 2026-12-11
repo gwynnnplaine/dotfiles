@@ -92,9 +92,10 @@ Each fnm version has its own npm globals, so the LSP servers from
 
 There is no Homebrew `node`, and **nvm is not used.**
 
-**Pi is installed into Homebrew's prefix** (`/opt/homebrew/lib/node_modules`) by
-a `run_once_` script, so `pi` survives per-project Node switches and updates
-itself; it runs on the active Node, which must be >= 22.19.
+**Pi uses its managed install** (`pi.dev/install.sh`, pinned dependencies under
+`~/.pi/agent/install`, linked into `~/.local/bin`), set up by a `run_once_`
+script that also removes the older npm install from Homebrew's prefix. It
+updates with `pi update` and runs on the active Node, which must be >= 22.19.
 
 ## What's managed via chezmoi
 
