@@ -45,7 +45,8 @@ chezmoi asks when a file in `~` differs from what it last wrote. So:
     rest through, so the app's own changes (model, effort) never show as drift.
     Pi's is a `chezmoi:modify-template` (Pi sorts keys, so `toPrettyJson`
     matches it); Claude and Plannotator keep their own key order, so theirs
-    are jq scripts.
+    are jq scripts. Pi `mcp.json` is the same jq kind, but it only removes a
+    key (Plannotator's `plannotator-inbox` server) and passes the rest through.
 - **`exact_` directories** (`~/.config/nvim/**`): files deleted from the repo
   are deleted from `~` too. Without it, old files stay on every machine.
 - Before `chezmoi update` on a machine, run `chezmoi status`. Resolve local

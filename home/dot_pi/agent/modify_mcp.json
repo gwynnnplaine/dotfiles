@@ -1,0 +1,12 @@
+#!/bin/sh
+# chezmoi `modify_` script: stdin is the current ~/.pi/agent/mcp.json, stdout
+# becomes the new one. Other entries (figma-remote, anything an app adds) pass
+# through. We only keep Plannotator's Inbox MCP server out: its config has
+# `inboxTool` off, yet this entry started a ~240 MB `plannotator inbox mcp` per
+# Pi session, and each one starts the Inbox daemon when it's stopped.
+set -eu
+
+input=$(cat)
+[ -n "$input" ] || input='{}'
+
+printf '%s' "$input" | jq 'del(.mcpServers["plannotator-inbox"])'
