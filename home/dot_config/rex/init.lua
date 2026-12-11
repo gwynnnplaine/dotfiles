@@ -8,3 +8,4 @@
 --   rex keymap          # show the merged keymap the server resolved
 
 require("vh")
+require("fx") -- fx resume rule; turn it off with the rex_resume_rule setting
