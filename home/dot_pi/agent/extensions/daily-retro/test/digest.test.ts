@@ -92,6 +92,22 @@ describe("digest", () => {
     ])
   })
 
+  it("lists each active session with its friction, the worst first", () => {
+    const calm: SessionFile = {
+      path: "/s/calm.jsonl",
+      entries: [{ ...header, id: "02calm00-0000" }, at(messageEntry(userMessage("thanks")), inDay)]
+    }
+    const rough = session([
+      at(messageEntry(userMessage("no, undo that")), inDay),
+      at(messageEntry(assistantMessage([toolCall("b1", "bash", { command: "git commit --no-verify -m x" })])), inDay),
+      at(messageEntry(toolResultMessage({ toolCallId: "b1", toolName: "bash", isError: true })), inDay)
+    ])
+    assert.deepStrictEqual(digest(day, [calm, rough]).sessions, [
+      { label: "shop 01a2b3c4", path: "/s/one.jsonl", prompts: 1, toolErrors: 1, ruleHits: 1 },
+      { label: "shop 02calm00", path: "/s/calm.jsonl", prompts: 1, toolErrors: 0, ruleHits: 0 }
+    ])
+  })
+
   it("counts compactions", () => {
     assert.strictEqual(digest(day, [session([compaction])]).metrics.compactions, 1)
   })

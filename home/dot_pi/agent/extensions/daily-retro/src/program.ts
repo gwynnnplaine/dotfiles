@@ -99,9 +99,10 @@ const dailyRetro = (args: string) =>
     const trendStart = localDay(last.startMs, -Math.max(TREND_DAYS, period.days.length)).date
     const trend = history.filter((line) => line.date <= last.date && line.date > trendStart)
     const pruneLog = path.join(homedir(), "Library", "Logs", "wt-cleanup.log")
+    const lensesPath = path.join(homedir(), ".agents", "skills", "vh-retro", "SKILL.md")
     yield* Effect.promise(() => ctx.waitForIdle())
     pi.sendUserMessage(
-      retroPrompt({ label: period.label, lastDate: last.date, digestPaths, retroHome, trend, pruneLog })
+      retroPrompt({ label: period.label, lastDate: last.date, digestPaths, retroHome, trend, lensesPath, pruneLog })
     )
   })
 

@@ -53,8 +53,19 @@ export interface ToolErrors {
   readonly samples: ReadonlyArray<Sample>
 }
 
+/** One session's share of the day: where to find it, and how rough it was. */
+export interface SessionSummary {
+  readonly label: string
+  readonly path: string
+  readonly prompts: number
+  readonly toolErrors: number
+  readonly ruleHits: number
+}
+
 export interface Digest {
   readonly metrics: Metrics
+  /** Active sessions, most friction (tool errors and rule hits) first. */
+  readonly sessions: ReadonlyArray<SessionSummary>
   readonly prompts: ReadonlyArray<Sample>
   /** Most errors first. */
   readonly errors: ReadonlyArray<ToolErrors>
@@ -165,8 +176,7 @@ const isInDay = (day: Day, entry: SessionEntry): boolean => {
 }
 
 /** The facts of one session file's entries inside the day. */
-const factsOf = (day: Day, file: SessionFile): ReadonlyArray<Fact> => {
-  const label = sessionLabel(file.entries.find(isHeader), file.path)
+const factsOf = (day: Day, file: SessionFile, label: string): ReadonlyArray<Fact> => {
   const calls = new Map<string, CallFacts>()
   return file.entries.filter(isEntry).filter((entry) => isInDay(day, entry)).flatMap((entry): ReadonlyArray<Fact> => {
     const sample = (text: string): Sample => ({
@@ -204,14 +214,31 @@ const count = (facts: ReadonlyArray<Fact>, kind: Fact["kind"]): number =>
 
 /** What one session file tells one day's digest: small enough to keep after the file's entries are dropped. */
 export interface SessionFacts {
+  readonly label: string
+  readonly path: string
   readonly facts: ReadonlyArray<Fact>
   readonly isActive: boolean
 }
 
-export const sessionFacts = (day: Day, file: SessionFile): SessionFacts => ({
-  facts: factsOf(day, file),
-  isActive: file.entries.some((entry) => isEntry(entry) && isInDay(day, entry))
+export const sessionFacts = (day: Day, file: SessionFile): SessionFacts => {
+  const label = sessionLabel(file.entries.find(isHeader), file.path)
+  return {
+    label,
+    path: file.path,
+    facts: factsOf(day, file, label),
+    isActive: file.entries.some((entry) => isEntry(entry) && isInDay(day, entry))
+  }
+}
+
+const summaryOf = (session: SessionFacts): SessionSummary => ({
+  label: session.label,
+  path: session.path,
+  prompts: count(session.facts, "prompt"),
+  toolErrors: count(session.facts, "error"),
+  ruleHits: count(session.facts, "rule")
 })
+
+const friction = (session: SessionSummary): number => session.toolErrors + session.ruleHits
 
 export const digest = (day: Day, sessions: ReadonlyArray<SessionFile>): Digest =>
   summarize(day, sessions.map((file) => sessionFacts(day, file)))
@@ -242,6 +269,8 @@ export const summarize = (day: Day, perSession: ReadonlyArray<SessionFacts>): Di
 
   const errorList = [...errors].map(([tool, bucket]) => ({ tool, ...bucket })).toSorted((a, b) => b.count - a.count)
   return {
+    sessions: perSession.filter((session) => session.isActive).map(summaryOf)
+      .toSorted((a, b) => friction(b) - friction(a)),
     metrics: {
       date: day.date,
       sessions: perSession.filter((session) => session.isActive).length,

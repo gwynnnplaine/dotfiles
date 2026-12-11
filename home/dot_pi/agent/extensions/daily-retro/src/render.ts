@@ -32,6 +32,14 @@ export const renderDigest = (digest: Digest): string =>
     "",
     trendTable([digest.metrics]),
     "",
+    `## Sessions (${digest.sessions.length}), most friction first`,
+    "",
+    "| session | prompts | tool errors | rule hits | file |",
+    "|---|---:|---:|---:|---|",
+    ...digest.sessions.map((session) =>
+      `| \`${session.label}\` | ${session.prompts} | ${session.toolErrors} | ${session.ruleHits} | ${session.path} |`
+    ),
+    "",
     "## Tool errors",
     "",
     ...(digest.errors.length === 0

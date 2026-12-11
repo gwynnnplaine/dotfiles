@@ -17,12 +17,15 @@ export interface RetroInput {
   readonly retroHome: string
   /** The last days of metrics, oldest first, ending with `lastDate`. */
   readonly trend: ReadonlyArray<Metrics>
+  /** The vh-retro skill: its categories are the lenses each session is examined with. */
+  readonly lensesPath: string
   /** The nightly worktree cleanup log (dev.worktrunk.cleanup), if it has run. */
   readonly pruneLog: string
 }
 
 export const BACKLOG_FORMAT = `Each item is a level-2 heading \`## R-YYYYMMDD-n: <title>\` followed by:
 - status: proposed | applied (<sha>, <date>) | verified (<date>) | regressed (<date>) | rejected (<reason>)
+- category: the vh-retro category it falls in
 - problem: what costs turns or minutes, and how often
 - evidence: session label and time from a digest, per occurrence
 - change: the smallest change that removes it, and its target path
@@ -48,14 +51,8 @@ Steps:
 ${BACKLOG_FORMAT}
    Done when you know every applied item, and every rejected one (never re-propose it without new evidence, and say what is new).
 3. Verify each applied item against its watch signal in the trend and the digest. Mark it verified after 3 active days without the friction, regressed when the friction is back (cite the session and time), else add today's observation. Done when every applied item has a line dated ${input.lastDate}.
-4. Find friction, in this order, writing "nothing today" for a lens that finds none:
-   - corrections: prompts that redirect, repeat or undo the agent's work;
-   - tool errors: clusters by cause, not by tool;
-   - bash policy: commands blocked, and whether the agent then found the better way or retried around it;
-   - read races, sleep minutes and compactions against the trend;
-   - instructions not followed: an AGENTS.md rule or a skill the session should have used.
-   To judge a sample, open its session file (the label is the cwd and session id prefix, under ~/.pi/agent/sessions) and read around its time.
-5. Propose at most 5 new items, ranked by leverage: (how often × turns or minutes it costs) ÷ effort. Merge with an existing item of the same root cause instead of adding one. The backlog holds process changes only (AGENTS.md, skills, prompts, extensions, scripts in ~/.local/share/chezmoi); list work state (a branch to land, a ticket) under "Work state" in the report instead. Also propose removing a rule or skill that has not fired in two weeks.
+4. Pick the sessions to examine: from each digest's Sessions table, the 1-3 with the most friction, plus any whose prompts show me correcting, repeating or undoing the agent's work. Done when you have named them with one line each on why.
+5. Read ${input.lensesPath} (the vh-retro skill; read it, it cannot be invoked) and examine each picked session with its categories and its file guidance, reading the session file around the moments that cost turns. Also check the digest's bash policy hits (did the agent find the better way after a block, or retry around it) and the trend columns against the backlog. Then propose at most 5 new items, ranked by severity: (how often × turns or minutes it costs) ÷ effort. Merge with an existing item of the same root cause instead of adding one. The backlog holds environment changes only (AGENTS.md, skills, checks, prompts, extensions, scripts in ~/.local/share/chezmoi or the repo the session ran in); list work state (a branch to land, a ticket) under "Work state" in the report instead. Done when each proposal names its category, its evidence and its watch signal.
 6. Read the last run of the nightly worktree cleanup in ${input.pruneLog}: list what it removed, every step marked "!!" failed, and any kept worktree that looks abandoned, for me to decide. Remove nothing yourself.
 7. Write reports/${input.label}.md: the trend, verification results, the ranked proposals, work state, and what went well. Add the proposals to backlog.md as proposed. Then show me the proposals and stop: apply one only after I approve it, then mark it applied with the commit sha.
 
