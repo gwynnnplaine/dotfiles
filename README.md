@@ -97,6 +97,11 @@ There is no Homebrew `node`, and **nvm is not used.**
 script that also removes the older npm install from Homebrew's prefix. It
 updates with `pi update` and runs on the active Node, which must be >= 22.19.
 
+**Brew and Pi update themselves daily at 09:00** (`dev.daily-update`
+LaunchAgent: `brew update; brew upgrade; pi update --all`, log in
+`~/Library/Logs/daily-update.log`). It never asks for a password: casks that
+need sudo are skipped and a notification says to upgrade them by hand.
+
 ## What's managed via chezmoi
 
 - `~/.config/rex/**`

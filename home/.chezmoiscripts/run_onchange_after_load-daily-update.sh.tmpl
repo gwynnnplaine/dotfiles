@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Loads the daily brew + Pi update (~/Library/LaunchAgents/dev.daily-update.plist).
+# Re-runs when the plist changes.
+# plist: {{ include "private_Library/LaunchAgents/dev.daily-update.plist.tmpl" | sha256sum }}
+domain="gui/$(id -u)"
+plist="$HOME/Library/LaunchAgents/dev.daily-update.plist"
+launchctl bootout "$domain" "$plist" 2>/dev/null || true
+launchctl bootstrap "$domain" "$plist"
+echo "⬆️  Loaded daily brew + Pi update at 09:00 (log: ~/Library/Logs/daily-update.log)"
