@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Loads the nightly worktree cleanup (~/Library/LaunchAgents/dev.worktrunk.cleanup.plist),
+# replacing the unmanaged weekly job it grew from. Re-runs when the plist changes.
+# plist: {{ include "private_Library/LaunchAgents/dev.worktrunk.cleanup.plist.tmpl" | sha256sum }}
+domain="gui/$(id -u)"
+old="$HOME/Library/LaunchAgents/dev.worktrunk.weekly-cleanup.plist"
+if [[ -f "$old" ]]; then
+  launchctl bootout "$domain" "$old" 2>/dev/null || true
+  rm "$old"
+  rm -f "$HOME/.config/worktrunk/weekly-cleanup.nu"
+fi
+plist="$HOME/Library/LaunchAgents/dev.worktrunk.cleanup.plist"
+launchctl bootout "$domain" "$plist" 2>/dev/null || true
+launchctl bootstrap "$domain" "$plist"
+echo "🌳 Loaded nightly worktree cleanup (log: ~/Library/Logs/wt-cleanup.log)"
