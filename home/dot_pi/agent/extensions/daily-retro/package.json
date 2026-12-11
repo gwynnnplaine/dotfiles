@@ -1,0 +1,15 @@
+{
+  "name": "@vh/daily-retro",
+  "private": true,
+  "type": "module",
+  "description": "/daily-retro: digests a day of Pi sessions into metrics and evidence, then runs the retro loop on them.",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@vh/bash-policy": "workspace:*",
+    "@vh/pi-effect": "workspace:*",
+    "effect": "catalog:"
+  }
+}
