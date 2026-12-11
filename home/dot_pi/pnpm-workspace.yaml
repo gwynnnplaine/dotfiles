@@ -9,22 +9,22 @@ allowBuilds:
   protobufjs: false
 
 catalog:
-  effect: 4.1.7
-  "@effect/platform-node": 4.1.7
-  "@effect/vitest": 4.1.7
+  effect: 4.2.1
+  "@effect/platform-node": 4.2.1
+  "@effect/vitest": 4.2.1
   vitest: 5.1.2
   # tsrs: the Rust port of TypeScript 7 (oxc-project). It typechecks (tsrs) and
   # backs oxlint's type-aware rules (tsrs-lint, found in place of tsgolint).
-  tsrs: 7.1.0-beta.tsrs6
-  oxlint: 1.93.0
+  tsrs: 7.1.0-rc.3
+  oxlint: 1.97.0
   # Bash parser (typed AST, no dependencies) behind bash-policy's rules.
   unbash: 6.0.6
-  "@types/node": 26.6.11
+  "@types/node": 26.6.12
   # Host packages: Pi maps these imports to its own copies at runtime, so they
   # are dev-only (types and tests). Keep them on the installed Pi version.
-  "@earendil-works/pi-coding-agent": 1.7.0
-  "@earendil-works/pi-ai": 1.7.0
-  "@earendil-works/pi-tui": 1.7.0
+  "@earendil-works/pi-coding-agent": 1.9.1
+  "@earendil-works/pi-ai": 1.9.1
+  "@earendil-works/pi-tui": 1.9.1
   # Tool parameter schemas. Pi validates tool arguments with pi-schema but does
   # not alias it for extensions, so it is a runtime dependency (no deps of its own).
-  "@earendil-works/pi-schema": 1.7.0
+  "@earendil-works/pi-schema": 1.9.1

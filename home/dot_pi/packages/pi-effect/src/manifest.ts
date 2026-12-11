@@ -283,7 +283,7 @@ export const register = <S extends Spec, C extends Notifies>(
         host.on(name, async (event, ctx) => detach(name, event, ctx))
         break
       default:
-        return absurd(dispatch)
+        absurd(dispatch)
     }
   }
 
