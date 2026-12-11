@@ -109,7 +109,7 @@ const numberArg = (call: ToolCall, key: string): number | undefined => {
 }
 
 /** What one entry tells the digest. */
-type Fact =
+export type Fact =
   | { readonly kind: "prompt"; readonly sample: Sample }
   | { readonly kind: "call" }
   | { readonly kind: "rule"; readonly rule: RuleId; readonly sample: Sample }
@@ -202,11 +202,21 @@ const factsOf = (day: Day, file: SessionFile): ReadonlyArray<Fact> => {
 const count = (facts: ReadonlyArray<Fact>, kind: Fact["kind"]): number =>
   facts.filter((fact) => fact.kind === kind).length
 
-export const digest = (day: Day, sessions: ReadonlyArray<SessionFile>): Digest => {
-  const perSession = sessions.map((file) => ({
-    facts: factsOf(day, file),
-    isActive: file.entries.some((entry) => isEntry(entry) && isInDay(day, entry))
-  }))
+/** What one session file tells one day's digest: small enough to keep after the file's entries are dropped. */
+export interface SessionFacts {
+  readonly facts: ReadonlyArray<Fact>
+  readonly isActive: boolean
+}
+
+export const sessionFacts = (day: Day, file: SessionFile): SessionFacts => ({
+  facts: factsOf(day, file),
+  isActive: file.entries.some((entry) => isEntry(entry) && isInDay(day, entry))
+})
+
+export const digest = (day: Day, sessions: ReadonlyArray<SessionFile>): Digest =>
+  summarize(day, sessions.map((file) => sessionFacts(day, file)))
+
+export const summarize = (day: Day, perSession: ReadonlyArray<SessionFacts>): Digest => {
   const facts = perSession.flatMap((session) => session.facts)
 
   const errors = new Map<string, { count: number; samples: Array<Sample> }>()
