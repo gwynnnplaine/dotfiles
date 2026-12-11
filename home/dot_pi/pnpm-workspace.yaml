@@ -17,6 +17,8 @@ catalog:
   # backs oxlint's type-aware rules (tsrs-lint, found in place of tsgolint).
   tsrs: 7.1.0-beta.tsrs6
   oxlint: 1.93.0
+  # Bash parser (typed AST, no dependencies) behind bash-policy's rules.
+  unbash: 6.0.6
   "@types/node": 26.6.11
   # Host packages: Pi maps these imports to its own copies at runtime, so they
   # are dev-only (types and tests). Keep them on the installed Pi version.

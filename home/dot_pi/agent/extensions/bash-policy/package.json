@@ -1,0 +1,20 @@
+{
+  "name": "@vh/bash-policy",
+  "private": true,
+  "type": "module",
+  "description": "Blocks bash commands that break a rule in src/rules.ts: long sleep polls and git hook bypasses.",
+  "exports": {
+    "./rules": "./src/rules.ts",
+    "./shell": "./src/shell.ts"
+  },
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "dependencies": {
+    "@vh/pi-effect": "workspace:*",
+    "effect": "catalog:",
+    "unbash": "catalog:"
+  }
+}
