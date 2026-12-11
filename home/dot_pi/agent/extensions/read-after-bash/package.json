@@ -1,0 +1,14 @@
+{
+  "name": "@vh/read-after-bash",
+  "private": true,
+  "type": "module",
+  "description": "A read waits for the bash calls of its batch that may write the file it reads.",
+  "pi": {
+    "extensions": ["./src/index.ts"]
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@vh/pi-effect": "workspace:*",
+    "effect": "catalog:"
+  }
+}
