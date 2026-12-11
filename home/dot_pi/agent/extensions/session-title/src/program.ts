@@ -68,5 +68,6 @@ export default defineProgram(spec, Titler.layer, {
     agent_settled: title
   },
   commands: {},
-  tools: {}
+  tools: {},
+  wraps: {}
 })

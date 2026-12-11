@@ -6,5 +6,6 @@ export const spec = defineSpec({
   commands: {
     context: { description: "Show loaded context overview", completions: [] }
   },
-  tools: {}
+  tools: {},
+  wraps: {}
 })

@@ -92,5 +92,6 @@ export default defineProgram(spec, FirstRun.layer, {
     [GITHUB.loader]: enable(GITHUB),
     [RECALL.loader]: enable(RECALL),
     [REX.loader]: enable(REX)
-  }
+  },
+  wraps: {}
 })

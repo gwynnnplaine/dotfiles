@@ -4,5 +4,6 @@ export const spec = defineSpec({
   name: "notify",
   events: { agent_end: "detached" },
   commands: {},
-  tools: {}
+  tools: {},
+  wraps: {}
 })

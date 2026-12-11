@@ -6,5 +6,6 @@ export const spec = defineSpec({
   commands: {
     pt: { description: "Portuguese words: stats, skip (I know it), on, off", completions: ["skip", "on", "off"] }
   },
-  tools: {}
+  tools: {},
+  wraps: {}
 })

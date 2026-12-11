@@ -20,5 +20,6 @@ export const spec = defineSpec({
     [GITHUB.loader]: loader(GITHUB),
     [RECALL.loader]: loader(RECALL),
     [REX.loader]: loader(REX)
-  }
+  },
+  wraps: {}
 })

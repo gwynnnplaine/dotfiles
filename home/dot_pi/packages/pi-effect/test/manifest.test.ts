@@ -1,3 +1,4 @@
+import { createReadToolDefinition } from "@earendil-works/pi-coding-agent"
 import { assert, describe, it } from "@effect/vitest"
 import {
   defineSpec,
@@ -46,7 +47,8 @@ const spec = defineSpec({
   name: "fixture",
   events: { session_start: "detached", agent_end: "awaited" },
   commands: {},
-  tools: {}
+  tools: {},
+  wraps: {}
 })
 
 const recordingProgram = (log: Array<string>) => () => {
@@ -55,6 +57,7 @@ const recordingProgram = (log: Array<string>) => () => {
     event: async (name) => void log.push(name),
     command: async () => {},
     tool: async () => ({ content: [], details: undefined }),
+    wrap: async (_name, _params, builtin) => builtin(),
     dispose: async () => void log.push("dispose")
   }
   return Promise.resolve(started)
@@ -102,8 +105,23 @@ describe("register", () => {
       // @ts-expect-error tool_result returns a ToolResultEventResult, so Pi must await it.
       events: { tool_result: "detached" },
       commands: {},
-      tools: {}
+      tools: {},
+      wraps: {}
     })
     assert.strictEqual(invalid.name, "invalid") // the type error above is the real check
+  })
+
+  it("replaces a wrapped built-in with Pi's own definition of it", () => {
+    const wrapping = defineSpec({ name: "wrapping", events: {}, commands: {}, tools: {}, wraps: { read: true } })
+    const registered: Array<{ readonly name: string; readonly parameters: unknown; readonly description: string }> = []
+    const host: Host<Notifies> = {
+      on: () => {},
+      registerCommand: () => {},
+      registerTool: ({ name, parameters, description }) => void registered.push({ name, parameters, description })
+    }
+    register(wrapping, host, () => Promise.reject(new Error("registration loads no program")))
+
+    const { name, parameters, description } = createReadToolDefinition("/")
+    assert.deepStrictEqual(registered, [{ name, parameters, description }])
   })
 })

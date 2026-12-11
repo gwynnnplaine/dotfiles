@@ -52,5 +52,6 @@ export default defineProgram(spec, RewroteThisPrompt.layer, {
     turn_end: (event) => check(event)
   },
   commands: {},
-  tools: {}
+  tools: {},
+  wraps: {}
 })

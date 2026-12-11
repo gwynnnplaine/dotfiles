@@ -169,5 +169,6 @@ export const layer = Layer.mergeAll(NodeFileSystem.layer, Path.layer)
 export default defineProgram(spec, layer, {
   events: { session_start: onSessionStart, agent_end: onAgentEnd },
   commands: { pt },
-  tools: {}
+  tools: {},
+  wraps: {}
 })

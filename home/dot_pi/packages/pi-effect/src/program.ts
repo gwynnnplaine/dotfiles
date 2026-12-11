@@ -9,6 +9,9 @@
  * - commands report the same way; there is no caller to return to.
  * - tools reject with the pretty cause, which Pi turns into an error result,
  *   and on params their schema rejects (Pi checks them first, so this is a defect).
+ * - wrapped built-ins reject with the built-in's own error when that is the
+ *   failure, so the model reads the message it would read without the wrapper;
+ *   any other failure rejects with the pretty cause.
  * Interruption (Pi's abort signal, or shutdown) is silent.
  */
 import type {
@@ -20,12 +23,23 @@ import type {
 } from "@earendil-works/pi-coding-agent"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as Result from "effect/Result"
 import { compile, type Static } from "@earendil-works/pi-schema"
-import type { EventMap, Program, Spec, SpecEvent, Started } from "./manifest.ts"
+import type {
+  BuiltinParams,
+  BuiltinResult,
+  EventMap,
+  Program,
+  Spec,
+  SpecEvent,
+  SpecWrap,
+  Started
+} from "./manifest.ts"
 
 /** The extension's handle on Pi: register entries, send messages, read session state. */
 export class PiApi extends Context.Service<PiApi, ExtensionAPI>()("pi-effect/PiApi") {}
@@ -60,7 +74,16 @@ export interface Handlers<S extends Spec, R> {
       params: Static<S["tools"][K]["parameters"]>
     ) => Effect.Effect<AgentToolResult<unknown>, unknown, R | PiApi | PiToolContext>
   }
+  readonly wraps: {
+    readonly [K in SpecWrap<S>]: (
+      params: BuiltinParams<K>,
+      builtin: Effect.Effect<BuiltinResult<K>, BuiltinFailed>
+    ) => Effect.Effect<BuiltinResult<K>, unknown, R | PiApi | PiToolContext>
+  }
 }
+
+/** The wrapped built-in rejected; `error` is what it threw. */
+export class BuiltinFailed extends Data.TaggedError("BuiltinFailed")<{ readonly error: unknown }> {}
 
 const report = (ctx: ExtensionContext, where: string, cause: Cause.Cause<unknown>): void => {
   if (Cause.hasInterruptsOnly(cause)) return
@@ -109,6 +132,17 @@ export const defineProgram = <S extends Spec, R, E>(
           { signal }
         )
         if (Exit.isSuccess(exit)) return exit.value
+        throw new Error(`${spec.name}: ${name} failed:\n${Cause.pretty(exit.cause)}`)
+      },
+      wrap: async (name, params, builtin, signal, ctx) => {
+        const run = Effect.tryPromise({ try: builtin, catch: (error) => new BuiltinFailed({ error }) })
+        const exit = await runtime.runPromiseExit(
+          Effect.provideService(handlers.wraps[name](params, run), PiToolContext, ctx),
+          { signal }
+        )
+        if (Exit.isSuccess(exit)) return exit.value
+        const error = Cause.findError(exit.cause)
+        if (Result.isSuccess(error) && error.success instanceof BuiltinFailed) throw error.success.error
         throw new Error(`${spec.name}: ${name} failed:\n${Cause.pretty(exit.cause)}`)
       },
       dispose: () => runtime.dispose()

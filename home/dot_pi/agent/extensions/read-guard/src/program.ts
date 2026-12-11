@@ -48,5 +48,6 @@ export default defineProgram(spec, layer, {
       })
   },
   commands: {},
-  tools: {}
+  tools: {},
+  wraps: {}
 })

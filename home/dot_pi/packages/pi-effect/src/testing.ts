@@ -3,7 +3,7 @@
  * with neutral metadata, so tests state only the fields under test.
  */
 import type { CustomEntry, SessionMessageEntry } from "@earendil-works/pi-coding-agent"
-import type { AssistantMessage, SystemMessage, Usage, UserMessage } from "@earendil-works/pi-ai"
+import type { AssistantMessage, SystemMessage, ToolResultMessage, Usage, UserMessage } from "@earendil-works/pi-ai"
 
 const usage: Usage = {
   input: 0,
@@ -26,6 +26,10 @@ export const assistantMessage = (content: AssistantMessage["content"]): Assistan
   stopReason: "stop",
   timestamp: 0
 })
+
+export const toolResultMessage = (
+  fields: Pick<ToolResultMessage, "toolCallId" | "toolName"> & Partial<ToolResultMessage>
+): ToolResultMessage => ({ role: "toolResult", content: [], isError: false, timestamp: 0, ...fields })
 
 export const systemMessage = (fields: Omit<SystemMessage, "role" | "content" | "timestamp">): SystemMessage => ({
   role: "system",

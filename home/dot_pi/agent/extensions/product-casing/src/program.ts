@@ -30,5 +30,6 @@ export default defineProgram(spec, DriftReported.layer, {
     before_agent_start: (event) => rewrite(event.systemPrompt)
   },
   commands: {},
-  tools: {}
+  tools: {},
+  wraps: {}
 })

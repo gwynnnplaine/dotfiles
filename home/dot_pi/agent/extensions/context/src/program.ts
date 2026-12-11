@@ -112,5 +112,6 @@ const showContext = () =>
 export default defineProgram(spec, Path.layer, {
   events: { tool_result: recordSkillRead },
   commands: { context: showContext },
-  tools: {}
+  tools: {},
+  wraps: {}
 })

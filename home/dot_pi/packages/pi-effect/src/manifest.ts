@@ -10,7 +10,10 @@
  * on a later macrotask, so loading its program never holds Pi's startup chain.
  *
  * `test/startup.test.ts` fails if an extension entry imports anything heavy.
+ * The one value import from Pi, its built-in tool factories, costs nothing:
+ * Pi's loader maps `@earendil-works/pi-coding-agent` to its own loaded copy.
  */
+import { createReadToolDefinition } from "@earendil-works/pi-coding-agent"
 import type {
   AfterProviderResponseEvent,
   AgentEndEvent,
@@ -30,12 +33,16 @@ import type {
   MessageEndEvent,
   MessageEndEventResult,
   ModelSelectEvent,
+  ReadToolDetails,
+  ReadToolInput,
   SessionCompactEvent,
   SessionShutdownEvent,
   SessionStartEvent,
   SessionTreeEvent,
   ToolCallEvent,
   ToolCallEventResult,
+  ToolExecutionEndEvent,
+  ToolExecutionStartEvent,
   ToolResultEvent,
   ToolResultEventResult,
   TurnEndEvent,
@@ -62,8 +69,57 @@ export interface EventMap {
   readonly model_select: { readonly event: ModelSelectEvent; readonly result: undefined }
   readonly tool_call: { readonly event: ToolCallEvent; readonly result: ToolCallEventResult }
   readonly tool_result: { readonly event: ToolResultEvent; readonly result: ToolResultEventResult }
+  readonly tool_execution_start: { readonly event: ToolExecutionStartEvent; readonly result: undefined }
+  readonly tool_execution_end: { readonly event: ToolExecutionEndEvent; readonly result: undefined }
   readonly input: { readonly event: InputEvent; readonly result: InputEventResult }
 }
+
+/** Built-in tools an extension may wrap: each one's params and result details. */
+interface Builtins {
+  readonly read: { readonly params: ReadToolInput; readonly details: ReadToolDetails | undefined }
+}
+
+export type BuiltinName = keyof Builtins
+
+export type BuiltinParams<K extends BuiltinName> = Builtins[K]["params"]
+
+export type BuiltinResult<K extends BuiltinName> = AgentToolResult<Builtins[K]["details"]>
+
+/** Code run around built-in `K`: `builtin` runs Pi's own tool for this call. */
+export type BuiltinWrapper<K extends BuiltinName> = (
+  params: BuiltinParams<K>,
+  builtin: () => Promise<BuiltinResult<K>>,
+  signal: AbortSignal | undefined,
+  ctx: ExtensionToolContext
+) => Promise<BuiltinResult<K>>
+
+/**
+ * Registers the tool that replaces built-in `K`: Pi's own definition (name,
+ * schema, prompt text, renderer) with `execute` run through `wrap`. Each call
+ * runs a definition built for the call's cwd, as Pi's registry does.
+ */
+const WRAP: {
+  readonly [K in BuiltinName]: (registerTool: ExtensionAPI["registerTool"], wrap: BuiltinWrapper<K>) => void
+} = {
+  read: (registerTool, wrap) =>
+    registerTool({
+      ...createReadToolDefinition(process.cwd()),
+      execute: (toolCallId, params, signal, onUpdate, ctx) =>
+        wrap(
+          params,
+          () => createReadToolDefinition(ctx.cwd).execute(toolCallId, params, signal, onUpdate, ctx),
+          signal,
+          ctx
+        )
+    })
+}
+
+/** Registers the replacement for built-in `name`; generic so `WRAP[name]` and `wrap` agree on `K`. */
+const wrapBuiltin = <K extends BuiltinName>(
+  registerTool: ExtensionAPI["registerTool"],
+  name: K,
+  wrap: BuiltinWrapper<K>
+): void => WRAP[name](registerTool, wrap)
 
 export type EventName = keyof EventMap
 
@@ -99,6 +155,8 @@ export interface Spec {
   readonly events: EventsSpec
   readonly commands: Readonly<Record<string, CommandSpec>>
   readonly tools: Readonly<Record<string, ToolSpec>>
+  /** Built-in tools this extension wraps; the program supplies one wrapper per name. */
+  readonly wraps: { readonly [K in BuiltinName]?: true }
 }
 
 export const defineSpec = <const S extends Spec>(spec: S): S => spec
@@ -130,8 +188,19 @@ export interface Started<S extends Spec, C = ExtensionContext> {
     signal: AbortSignal | undefined,
     ctx: ExtensionToolContext
   ) => Promise<AgentToolResult<unknown>>
+  /** Runs the wrapper for built-in `name`; `builtin` runs the built-in itself for this call. */
+  readonly wrap: <K extends SpecWrap<S>>(
+    name: K,
+    params: BuiltinParams<K>,
+    builtin: () => Promise<BuiltinResult<K>>,
+    signal: AbortSignal | undefined,
+    ctx: ExtensionToolContext
+  ) => Promise<BuiltinResult<K>>
   readonly dispose: () => Promise<void>
 }
+
+/** The built-in tools `S` wraps. */
+export type SpecWrap<S extends Spec> = keyof S["wraps"] & BuiltinName
 
 export interface Program<S extends Spec> {
   readonly start: (pi: ExtensionAPI) => Started<S>
@@ -176,6 +245,8 @@ const ON: { readonly [K in EventName]: (pi: ExtensionAPI, handler: EventHandler<
   model_select: (pi, handler) => { pi.on("model_select", handler) },
   tool_call: (pi, handler) => { pi.on("tool_call", handler) },
   tool_result: (pi, handler) => { pi.on("tool_result", handler) },
+  tool_execution_start: (pi, handler) => { pi.on("tool_execution_start", handler) },
+  tool_execution_end: (pi, handler) => { pi.on("tool_execution_end", handler) },
   input: (pi, handler) => { pi.on("input", handler) }
 }
 
@@ -242,6 +313,14 @@ export const register = <S extends Spec, C extends Notifies>(
       parameters: tool.parameters,
       execute: async (_toolCallId, params, signal, _onUpdate, ctx) => (await program()).tool(name, params, signal, ctx)
     })
+  }
+
+  /** Object.keys widens to string; this checks a key really is a built-in the spec wraps. */
+  const isSpecWrap = (name: string): name is SpecWrap<S> => Object.hasOwn(WRAP, name) && Object.hasOwn(spec.wraps, name)
+  for (const name of Object.keys(spec.wraps)) {
+    if (!isSpecWrap(name)) continue
+    wrapBuiltin(host.registerTool, name, async (params, builtin, signal, ctx) =>
+      (await program()).wrap(name, params, builtin, signal, ctx))
   }
 
   host.on("session_shutdown", async () => {

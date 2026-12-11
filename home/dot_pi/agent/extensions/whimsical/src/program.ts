@@ -18,5 +18,6 @@ export default defineProgram(spec, Layer.empty, {
     turn_end: () => PiContext.useSync((ctx) => ctx.ui.setWorkingMessage())
   },
   commands: {},
-  tools: {}
+  tools: {},
+  wraps: {}
 })

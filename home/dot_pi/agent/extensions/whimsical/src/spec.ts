@@ -4,5 +4,6 @@ export const spec = defineSpec({
   name: "whimsical",
   events: { turn_start: "awaited", turn_end: "awaited" },
   commands: {},
-  tools: {}
+  tools: {},
+  wraps: {}
 })

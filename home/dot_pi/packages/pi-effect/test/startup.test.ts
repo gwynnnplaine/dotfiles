@@ -12,8 +12,16 @@ import { fileURLToPath } from "node:url"
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..")
 const extensionsDir = join(root, "agent/extensions")
 
-/** Packages an entry may load at startup: the manifest bridge (type-only Pi imports) and pi-schema builders (~4 ms once). */
-const ALLOWED_PACKAGES = new Set(["@vh/pi-effect/manifest", "@earendil-works/pi-schema"])
+/**
+ * Packages an entry may load at startup: the manifest bridge, pi-schema
+ * builders (~4 ms once), and Pi itself, which Pi's loader aliases to the copy
+ * it already loaded (dist/core/extensions/loader.js, getAliases).
+ */
+const ALLOWED_PACKAGES = new Set([
+  "@vh/pi-effect/manifest",
+  "@earendil-works/pi-schema",
+  "@earendil-works/pi-coding-agent"
+])
 
 /** Static value imports and re-exports; `import type` and `import("…")` are not matched. */
 const STATIC_IMPORT = /^\s*(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?["']([^"']+)["']/gm
