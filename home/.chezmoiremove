@@ -6,6 +6,8 @@
 .pi/agent/extensions/lazy-tools.ts
 .pi/agent/extensions/notify.ts
 .pi/agent/extensions/product-casing.ts
+# Workspace packages replaced by upstream Pi packages (settings.json packages).
+.pi/agent/extensions/product-casing
 .pi/agent/extensions/session-title.ts
 .pi/agent/extensions/standards-guard.ts
 .pi/agent/extensions/whimsical.ts

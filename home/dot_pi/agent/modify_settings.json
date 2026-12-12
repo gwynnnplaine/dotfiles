@@ -13,6 +13,7 @@
       "npm:@plannotator/pi-extension"
       "npm:@gwynnnplaine/pi-github"
       "git:github.com/gwynnnplaine/pi-rex"
+      "git:github.com/dmmulroy/pi-claude-cli"
       "npm:@injaneity/pi-computer-use"
       "npm:@ogulcancelik/pi-anthropic-image-cap"
       "npm:@ogulcancelik/pi-session-recall") $s -}}
