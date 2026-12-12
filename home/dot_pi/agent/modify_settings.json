@@ -18,7 +18,19 @@
       "npm:@ogulcancelik/pi-anthropic-image-cap"
       "npm:@ogulcancelik/pi-session-recall"
       "npm:pi-posthorse"
-      "npm:pi-better") $s -}}
+      "npm:pi-better"
+      (dict
+        "source" "git:github.com/fitchmultz/pi-fitch-kit"
+        "extensions" (list)
+        "skills" (list)
+        "themes" (list)
+        "prompts" (list
+          "prompts/audit/implicit-invariants.md"
+          "prompts/audit/bug-history-property-tests.md"
+          "prompts/audit/agent-text-ablation.md"))) $s -}}
+{{- /* Of pi-fitch-kit only three audit prompts load: its extensions overlap
+  ones kept here (session-title, context, image cap, bash-policy) and its
+  /draft family is replaced by pi-better. */ -}}
 {{- /* Skills synced from claude.ai (docs, docx, pptx, xlsx, pdf, morning, …)
   are for the chat app; in Pi their descriptions cost ~2k tokens per session
   and were never read. The path is relative to ~/.agents. */ -}}
@@ -48,6 +60,8 @@
   have a 1M window: on a 200k window this reserve puts the threshold below
   zero and compacts after every turn. */ -}}
 {{- $s = setValueAtPath "compaction.enabled" true $s -}}
+{{- /* The recent tail a posthorse rollover keeps, up from Pi's 20k default. */ -}}
+{{- $s = setValueAtPath "compaction.keepRecentTokens" 30000 $s -}}
 {{- $reserve := dict "reserveTokens" 600000 -}}
 {{- $s = setValueAtPath "compaction.modelOverrides" (dict
       "anthropic/claude-opus-5-5" $reserve
