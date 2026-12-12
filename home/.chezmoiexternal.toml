@@ -12,6 +12,16 @@
     include = ["*/skills/bro/**"]
     refreshPeriod = "168h"
 
+# test-purge (https://github.com/nicobailon/test-purge): speed up a slow test
+# suite by fixing where the time goes, then cutting tests that guard nothing.
+[".agents/skills/test-purge"]
+    type = "archive"
+    url = "https://github.com/nicobailon/test-purge/archive/main.tar.gz"
+    exact = true
+    stripComponents = 3
+    include = ["*/skills/test-purge/**"]
+    refreshPeriod = "168h"
+
 # vh-retro: Matt Pocock's retro skill (https://github.com/mattpocock/skills),
 # a retrospective on a coding session that suggests improvements to the agent's
 # environment. Fetched file by file so sed can rename it to vh-retro (Pi takes
