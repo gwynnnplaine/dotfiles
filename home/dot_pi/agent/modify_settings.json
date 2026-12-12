@@ -16,7 +16,8 @@
       "git:github.com/dmmulroy/pi-claude-cli"
       "npm:@injaneity/pi-computer-use"
       "npm:@ogulcancelik/pi-anthropic-image-cap"
-      "npm:@ogulcancelik/pi-session-recall") $s -}}
+      "npm:@ogulcancelik/pi-session-recall"
+      "npm:pi-posthorse") $s -}}
 {{- /* Skills synced from claude.ai (docs, docx, pptx, xlsx, pdf, morning, …)
   are for the chat app; in Pi their descriptions cost ~2k tokens per session
   and were never read. The path is relative to ~/.agents. */ -}}
@@ -34,19 +35,26 @@
   session and retries on every bash-ism. */ -}}
 {{- $_ := unset $s "shellPath" -}}
 {{- $_ := unset $s "pi-memory" -}}
-{{- /* The 1M-window Claude models compact at 200k (window minus reserve), not
+{{- /* The 1M-window Claude models roll over at 400k (window minus reserve), not
   at Pi's default of about 984k: every call re-reads the whole context, so a
-  long session spends the subscription limit several times faster; a week of
-  sessions spent 41% of its cost on calls above 200k, and a cache miss
-  rewrites the whole context. `enabled` is pinned because toggling it in
-  /settings writes false into settings.json. Keys are
-  exact provider/model ids; other models keep Pi's default reserve.
-  anthropic/claude-fable-5-2 would be listed with a 200k window, where this
-  reserve would put the threshold below zero and compact after every turn. */ -}}
+  long session spends the subscription limit several times faster, and a
+  cache miss rewrites the whole context. pi-posthorse turns that line into a
+  no-summary rollover and reads the same reserve. `enabled` is pinned because
+  toggling it in /settings writes false into settings.json. Keys are exact
+  provider/model ids, the same models through the API key (anthropic) and
+  the Claude subscription (pi-claude-cli); other models keep Pi's default
+  reserve. Every key must
+  have a 1M window: on a 200k window this reserve puts the threshold below
+  zero and compacts after every turn. */ -}}
 {{- $s = setValueAtPath "compaction.enabled" true $s -}}
-{{- $reserve := dict "reserveTokens" 800000 -}}
+{{- $reserve := dict "reserveTokens" 600000 -}}
 {{- $s = setValueAtPath "compaction.modelOverrides" (dict
       "anthropic/claude-opus-5-5" $reserve
       "anthropic/claude-sonnet-5-5" $reserve
-      "anthropic/claude-haiku-5-5" $reserve) $s -}}
+      "anthropic/claude-haiku-5-5" $reserve
+      "anthropic/claude-fable-5-2" $reserve
+      "pi-claude-cli/claude-opus-5-5" $reserve
+      "pi-claude-cli/claude-sonnet-5-5" $reserve
+      "pi-claude-cli/claude-haiku-5-5" $reserve
+      "pi-claude-cli/claude-fable-5-2" $reserve) $s -}}
 {{- toPrettyJson "  " $s | trimSuffix "\n" -}}
