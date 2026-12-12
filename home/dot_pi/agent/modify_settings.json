@@ -54,20 +54,15 @@
   cache miss rewrites the whole context. pi-posthorse turns that line into a
   no-summary rollover and reads the same reserve. `enabled` is pinned because
   toggling it in /settings writes false into settings.json. Keys are exact
-  provider/model ids, the same models through the API key (anthropic) and
-  the Claude subscription (pi-claude-cli); other models keep Pi's default
-  reserve. Every key must
-  have a 1M window: on a 200k window this reserve puts the threshold below
-  zero and compacts after every turn. */ -}}
+  provider/model ids on the Claude subscription (pi-claude-cli); other
+  models keep Pi's default reserve. Every key must have a 1M window: on a
+  200k window this reserve puts the threshold below zero and compacts after
+  every turn. */ -}}
 {{- $s = setValueAtPath "compaction.enabled" true $s -}}
 {{- /* The recent tail a posthorse rollover keeps, up from Pi's 20k default. */ -}}
 {{- $s = setValueAtPath "compaction.keepRecentTokens" 30000 $s -}}
 {{- $reserve := dict "reserveTokens" 600000 -}}
 {{- $s = setValueAtPath "compaction.modelOverrides" (dict
-      "anthropic/claude-opus-5-5" $reserve
-      "anthropic/claude-sonnet-5-5" $reserve
-      "anthropic/claude-haiku-5-5" $reserve
-      "anthropic/claude-fable-5-2" $reserve
       "pi-claude-cli/claude-opus-5-5" $reserve
       "pi-claude-cli/claude-sonnet-5-5" $reserve
       "pi-claude-cli/claude-haiku-5-5" $reserve

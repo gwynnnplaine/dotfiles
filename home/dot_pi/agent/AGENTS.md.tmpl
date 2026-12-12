@@ -5,7 +5,7 @@
 ## Pi
 
 - **Subagents**: no subagent tool is installed. When the user asks for a visible agent they can talk to, drive it with the `rex` tool (call `rex_enable` first), not the `rex` CLI through bash:
-  - Start it with an explicit model and thinking, the task as its first message: `rex` `open` with `placement: "right"`, `label: "<name>"`, `cwd`, and `command: "pi --model anthropic/<model>:<level> 'Read and carry out <brief path>'"`. Write the brief file first and check it is not empty.
+  - Start it with an explicit model and thinking, the task as its first message: `rex` `open` with `placement: "right"`, `label: "<name>"`, `cwd`, and `command: "pi --model pi-claude-cli/<model>:<level> 'Read and carry out <brief path>'"`. Write the brief file first and check it is not empty.
   - Wait for the turn with `wait` and `states: ["done", "blocked", "error"]` (Pi reports these to Rex); the reply ends with the agent's screen. Never poll with `sleep` loops.
   - Follow up with `send` (`text`, `keys: ["enter"]`, `wait: true`), which returns once that turn settles. `status` and `list` show every agent's state; `rename` and `focus` as needed.
   - `close` the ones you opened when the work is done.

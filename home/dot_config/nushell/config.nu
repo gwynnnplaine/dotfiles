@@ -41,11 +41,13 @@ alias cc  = claude
 alias p   = pi
 
 # Bare pi: no extensions, context files, skills, prompts, themes or MCP;
-# only web tools (pi-web-access).
+# only web tools (pi-web-access) and the Claude subscription provider
+# (pi-claude-cli), which -ne would otherwise drop with the model.
 def --wrapped pib [...args] {
   (^pi -ne -nc -ns -np --no-themes --no-mcp
     -e ($nu.home-dir | path join .pi/agent/npm/node_modules/pi-web-access/dist)
-    --model anthropic/claude-opus-5-5 ...$args)
+    -e ($nu.home-dir | path join .pi/agent/git/github.com/dmmulroy/pi-claude-cli)
+    --model pi-claude-cli/claude-opus-5-5 ...$args)
 }
 
 # Today's goals for this repo, in a narrow Rex pane on the right.
