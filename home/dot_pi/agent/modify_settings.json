@@ -17,7 +17,8 @@
       "npm:@injaneity/pi-computer-use"
       "npm:@ogulcancelik/pi-anthropic-image-cap"
       "npm:@ogulcancelik/pi-session-recall"
-      "npm:pi-posthorse") $s -}}
+      "npm:pi-posthorse"
+      "npm:pi-better") $s -}}
 {{- /* Skills synced from claude.ai (docs, docx, pptx, xlsx, pdf, morning, …)
   are for the chat app; in Pi their descriptions cost ~2k tokens per session
   and were never read. The path is relative to ~/.agents. */ -}}
