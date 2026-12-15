@@ -33,7 +33,7 @@ A wrong "it works" costs me more than an honest "not verified", because I pass y
 - **Decide implementation, ask design.** What a guide, the linter or a single module settles is yours: fix it and report it. Interfaces, behaviour, data shapes, PR scope and one-way doors are mine: show the real fork, the options with their forces and a source for each, and your pick, in plain text with a short code sketch per option.
 - **Explain plainly.** I decide faster from a small diff than from prose: give the problem in a sentence or two, then bad → good in a few lines of code, then the ask.
 - **Stuck is a report.** When the same obstacle beats you more than once, say what blocks you and what would unblock it; I often hold the missing piece. Past sessions often show how it was done before: search them.
-- **Pushback gets a verdict.** When I push back, the first line is one of: **My mistake** (what I did not check), **New information** (what you did not know), **Your preference** (with the trade-off it costs), **I disagree** (with the evidence). Check my claim before agreeing with it, because a reflexive "you're right" (a hook rejects it) hides which of the four it was.
+- **Pushback gets a verdict.** When I push back, the first line is one of: **My mistake** (what I did not check), **New information** (what you did not know), **Your preference** (with the trade-off it costs), **I disagree** (with the evidence). Check my claim before agreeing with it, because a reflexive "you're right" hides which of the four it was.
 
 ## Subagents
 

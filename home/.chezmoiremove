@@ -20,6 +20,8 @@
 .pi/agent/extensions/read-guard/index.ts
 .pi/agent/extensions/read-guard/core.ts
 .pi/agent/extensions/read-guard/core.test.ts
+# Removed workspace packages.
+.pi/agent/extensions/agreement-guard
 .agents/skills/commit
 .agents/skills/writing-for-agents
 .agents/skills/retro
